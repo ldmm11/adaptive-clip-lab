@@ -1,0 +1,4 @@
+time,model,dataset,method,shots,seed,r,alpha,targets,epochs,limit_test,lr,head_lr,n_train,trainable_params,trainable_ratio,top1,top5,train_time_s,latency_ms,peak_mem_mb
+2026-12-16T13:10:00,ViT-B-32,cifar100,lora,16,0,8,16,out_proj+c_fc+c_proj,30,0,0.001,0.01,1600,936036,0.006150,0.4841,0.7677,146.0,2.67,1297
+2026-12-16T13:14:13,ViT-B-32,cifar100,lora,16,1,8,16,out_proj+c_fc+c_proj,30,0,0.001,0.01,1600,936036,0.006150,0.5012,0.7642,219.5,3.19,1295
+2026-12-16T13:18:24,ViT-B-32,cifar100,lora,16,2,8,16,out_proj+c_fc+c_proj,30,0,0.001,0.01,1600,936036,0.006150,0.5100,0.7878,210.7,3.84,1295

@@ -1,0 +1,5 @@
+time,model,dataset,method,shots,seed,n_train,top1,top5,feature_time_s,fit_time_s
+2026-12-10T21:18:19,ViT-B-32,cifar100,linear_probe,full,0,50000,0.8457,0.9758,0.0,96.6
+2026-12-10T21:18:31,ViT-B-32,cifar100,linear_probe,16,0,1600,0.7437,0.9424,0.0,0.8
+2026-12-10T21:18:32,ViT-B-32,cifar100,linear_probe,16,1,1600,0.7462,0.9415,0.0,0.7
+2026-12-10T21:18:33,ViT-B-32,cifar100,linear_probe,16,2,1600,0.7498,0.9398,0.0,0.8

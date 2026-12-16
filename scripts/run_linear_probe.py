@@ -1,0 +1,198 @@
+"""Linear probe on frozen CLIP features for CIFAR-100.
+
+Usage:
+    python scripts/run_linear_probe.py --shots 0      # full training set
+    python scripts/run_linear_probe.py --shots 16     # 16-shot per class, 3 seeds
+"""
+
+import argparse
+import csv
+import io
+import os
+import time
+from datetime import datetime
+from pathlib import Path
+
+os.environ.setdefault("HF_ENDPOINT", "https://hf-mirror.com")
+
+import numpy as np
+import open_clip
+import pandas as pd
+import torch
+from PIL import Image
+from sklearn.linear_model import LogisticRegression
+from torch.utils.data import DataLoader, Dataset
+
+CLASSES = [
+    "apple", "aquarium_fish", "baby", "bear", "beaver", "bed", "bee",
+    "beetle", "bicycle", "bottle", "bowl", "boy", "bridge", "bus",
+    "butterfly", "camel", "can", "castle", "caterpillar", "cattle",
+    "chair", "chimpanzee", "clock", "cloud", "cockroach", "couch",
+    "crab", "crocodile", "cup", "dinosaur", "dolphin", "elephant",
+    "flatfish", "forest", "fox", "girl", "hamster", "house", "kangaroo",
+    "keyboard", "lamp", "lawn_mower", "leopard", "lion", "lizard",
+    "lobster", "man", "maple_tree", "motorcycle", "mountain", "mouse",
+    "mushroom", "oak_tree", "orange", "orchid", "otter", "palm_tree",
+    "pear", "pickup_truck", "pine_tree", "plain", "plate", "poppy",
+    "porcupine", "possum", "rabbit", "raccoon", "ray", "road", "rocket",
+    "rose", "sea", "seal", "shark", "shrew", "skunk", "skyscraper",
+    "snail", "snake", "spider", "squirrel", "streetcar", "sunflower",
+    "sweet_pepper", "table", "tank", "telephone", "television", "tiger",
+    "tractor", "train", "trout", "tulip", "turtle", "wardrobe", "whale",
+    "willow_tree", "wolf", "woman", "worm",
+]
+
+
+class CIFAR100Parquet(Dataset):
+    classes = CLASSES
+
+    def __init__(self, path, transform):
+        self.df = pd.read_parquet(path, columns=["img", "fine_label"])
+        self.transform = transform
+
+    def __len__(self):
+        return len(self.df)
+
+    def __getitem__(self, idx):
+        row = self.df.iloc[idx]
+        image = Image.open(io.BytesIO(row["img"]["bytes"])).convert("RGB")
+        if self.transform is not None:
+            image = self.transform(image)
+        return image, int(row["fine_label"])
+
+
+def parse_args():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--model", default="ViT-B-32")
+    parser.add_argument("--pretrained", default="weights/open_clip_pytorch_model.bin")
+    parser.add_argument("--data-root", default="data/cifar100")
+    parser.add_argument("--batch-size", type=int, default=128)
+    parser.add_argument("--shots", type=int, default=0, help="0 = full training set")
+    parser.add_argument("--seeds", default="0,1,2")
+    parser.add_argument("--out", default="experiments/results/linear_probe.csv")
+    return parser.parse_args()
+
+
+def extract_features(model, loader, device):
+    feats, labels = [], []
+    start = time.time()
+    with torch.inference_mode():
+        for images, targets in loader:
+            images = images.to(device, non_blocking=True)
+            z = model.encode_image(images)
+            z = z / z.norm(dim=-1, keepdim=True)
+            feats.append(z.cpu())
+            labels.append(targets)
+    elapsed = time.time() - start
+    return torch.cat(feats), torch.cat(labels), elapsed
+
+
+def get_features(args, split, model, preprocess, device):
+    cache = Path("experiments/features") / f"cifar100_{split}_{args.model}.pt"
+    if cache.exists():
+        obj = torch.load(cache, map_location="cpu")
+        print(f"Loaded cached features: {cache}")
+        return obj["feats"], obj["labels"], 0.0
+    dataset = CIFAR100Parquet(
+        Path(args.data_root) / f"{split}.parquet", transform=preprocess
+    )
+    loader = DataLoader(
+        dataset,
+        batch_size=args.batch_size,
+        shuffle=False,
+        num_workers=0,
+        pin_memory=(device == "cuda"),
+    )
+    feats, labels, elapsed = extract_features(model, loader, device)
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    torch.save({"feats": feats, "labels": labels}, cache)
+    print(f"Saved features: {cache}")
+    return feats, labels, elapsed
+
+
+def few_shot_indices(labels, shots, seed):
+    rng = np.random.default_rng(seed)
+    chosen = []
+    labels_np = labels.numpy()
+    for cls in range(len(CLASSES)):
+        idx = np.where(labels_np == cls)[0]
+        chosen.extend(rng.choice(idx, size=min(shots, len(idx)), replace=False))
+    return np.array(sorted(chosen))
+
+
+def topk_accuracy(proba, labels, k=5):
+    order = np.argsort(-proba, axis=1)[:, :k]
+    top1 = (order[:, 0] == labels).mean()
+    top5 = (order == labels[:, None]).any(axis=1).mean()
+    return top1, top5
+
+
+def main():
+    args = parse_args()
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    model, _, preprocess = open_clip.create_model_and_transforms(
+        args.model, pretrained=args.pretrained, device=device
+    )
+    model.eval()
+
+    train_feats, train_labels, train_time = get_features(
+        args, "train", model, preprocess, device
+    )
+    test_feats, test_labels, test_time = get_features(
+        args, "test", model, preprocess, device
+    )
+    train_np = train_feats.numpy()
+    test_np = test_feats.numpy()
+    train_y = train_labels.numpy()
+    test_y = test_labels.numpy()
+
+    seeds = [int(s) for s in args.seeds.split(",") if s.strip()]
+    if args.shots == 0:
+        seeds = [0]  # full data is deterministic
+
+    rows = []
+    for seed in seeds:
+        if args.shots == 0:
+            idx = np.arange(len(train_y))
+        else:
+            idx = few_shot_indices(train_labels, args.shots, seed)
+        clf = LogisticRegression(max_iter=1000, C=1.0)
+        start = time.time()
+        clf.fit(train_np[idx], train_y[idx])
+        fit_time = time.time() - start
+        proba = clf.predict_proba(test_np)
+        top1, top5 = topk_accuracy(proba, test_y)
+        print(
+            f"shots={args.shots if args.shots else 'full'} seed={seed} "
+            f"Top-1={top1:.4f} Top-5={top5:.4f} "
+            f"feat_time={train_time + test_time:.1f}s fit={fit_time:.1f}s"
+        )
+        rows.append(
+            {
+                "time": datetime.now().isoformat(timespec="seconds"),
+                "model": args.model,
+                "dataset": "cifar100",
+                "method": "linear_probe",
+                "shots": args.shots if args.shots else "full",
+                "seed": seed,
+                "n_train": len(idx),
+                "top1": f"{top1:.4f}",
+                "top5": f"{top5:.4f}",
+                "feature_time_s": f"{(train_time + test_time):.1f}",
+                "fit_time_s": f"{fit_time:.1f}",
+            }
+        )
+
+    out_path = Path(args.out)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    write_header = not out_path.exists()
+    with out_path.open("a", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=list(rows[0]))
+        if write_header:
+            writer.writeheader()
+        writer.writerows(rows)
+    print(f"Saved: {out_path}")
+
+
+if __name__ == "__main__":
+    main()

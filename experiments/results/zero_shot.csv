@@ -1,0 +1,2 @@
+time,model,pretrained,dataset,batch_size,top1,top5,latency_ms,peak_mem_mb
+2026-12-10T21:12:03,ViT-B-32,weights/open_clip_pytorch_model.bin,cifar100,64,0.7575,0.9378,2.59,740

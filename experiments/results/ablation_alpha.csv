@@ -1,0 +1,10 @@
+time,model,dataset,method,shots,seed,r,alpha,targets,epochs,limit_test,lr,head_lr,head_init,freeze_head,normalize,head_scale,n_train,trainable_params,trainable_ratio,top1,top5,best_top1,best_top5,best_epoch,train_loss,train_acc,train_time_s,latency_ms,peak_mem_mb
+2026-12-16T14:48:13,ViT-B-32,cifar100,lora_alpha8,16,0,8,8,out_proj+c_fc+c_proj,5,0,0.0001,0.01,text,True,True,100.0,1600,884736,0.005812,0.8081,0.9662,0.8081,0.9662,5,0.1002,0.9819,24.9,2.65,1301
+2026-12-16T14:49:06,ViT-B-32,cifar100,lora_alpha8,16,1,8,8,out_proj+c_fc+c_proj,5,0,0.0001,0.01,text,True,True,100.0,1600,884736,0.005812,0.8127,0.9653,0.8127,0.9653,5,0.0984,0.9806,24.0,2.65,1301
+2026-12-16T14:49:59,ViT-B-32,cifar100,lora_alpha8,16,2,8,8,out_proj+c_fc+c_proj,5,0,0.0001,0.01,text,True,True,100.0,1600,884736,0.005812,0.8092,0.9656,0.8092,0.9656,5,0.1113,0.9800,24.9,2.64,1301
+2026-12-16T14:51:05,ViT-B-32,cifar100,lora_alpha16,16,0,8,16,out_proj+c_fc+c_proj,5,0,0.0001,0.01,text,True,True,100.0,1600,884736,0.005812,0.8143,0.9680,0.8143,0.9680,5,0.0480,0.9944,26.5,2.93,1301
+2026-12-16T14:52:00,ViT-B-32,cifar100,lora_alpha16,16,1,8,16,out_proj+c_fc+c_proj,5,0,0.0001,0.01,text,True,True,100.0,1600,884736,0.005812,0.8164,0.9663,0.8164,0.9663,5,0.0397,0.9962,24.6,2.78,1301
+2026-12-16T14:53:43,ViT-B-32,cifar100,lora_alpha16,16,2,8,16,out_proj+c_fc+c_proj,5,0,0.0001,0.01,text,True,True,100.0,1600,884736,0.005812,0.8119,0.9660,0.8119,0.9660,5,0.0516,0.9931,28.2,7.26,1301
+2026-12-16T15:04:03,ViT-B-32,cifar100,lora_alpha32,16,0,8,32,out_proj+c_fc+c_proj,5,0,0.0001,0.01,text,True,True,100.0,1600,884736,0.005812,0.8165,0.9690,0.8165,0.9690,5,0.0224,0.9988,303.8,28.59,1301
+2026-12-16T15:09:15,ViT-B-32,cifar100,lora_alpha32,16,1,8,32,out_proj+c_fc+c_proj,5,0,0.0001,0.01,text,True,True,100.0,1600,884736,0.005812,0.8159,0.9657,0.8159,0.9657,5,0.0144,1.0000,261.7,4.52,1301
+2026-12-16T15:11:10,ViT-B-32,cifar100,lora_alpha32,16,2,8,32,out_proj+c_fc+c_proj,5,0,0.0001,0.01,text,True,True,100.0,1600,884736,0.005812,0.8135,0.9652,0.8135,0.9652,5,0.0217,0.9981,39.0,7.32,1301

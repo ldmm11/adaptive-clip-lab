@@ -1,0 +1,12 @@
+data/
+weights/
+.venv/
+.idea/
+__pycache__/
+*.pyc
+*.pth
+*.pt
+*.bin
+*.log
+.ipynb_checkpoints/
+experiments/features/
