@@ -181,6 +181,24 @@ python scripts/run_lora.py --shots 16 --epochs 5 --seeds 0,1,2 --head-init text 
 - alpha=16→32 只涨 0.11，已经饱和；主结果保持 alpha=16，更稳、更常用。
 - alpha=32 的两次训练时间异常偏高（系统负载），不影响精度结论。
 
+### 2026-12-16：E shots（W2）
+
+命令见 §6-E，输出 `experiments/results/ablation_shots.csv`，曲线见 `reports/figures/data_efficiency.png`。
+
+| shots | n_train | Top-1 | Top-5 | 相对 zero-shot |
+|---:|---:|---:|---:|---:|
+| 1 | 100 | 77.16 ± 0.56% | 94.98 ± 0.23% | +1.41 |
+| 2 | 200 | 77.15 ± 0.14% | 95.13 ± 0.06% | +1.40 |
+| 4 | 400 | 78.36 ± 0.48% | 95.81 ± 0.32% | +2.61 |
+| 8 | 800 | 80.01 ± 0.51% | 96.26 ± 0.11% | +4.26 |
+| 16 | 1600 | 81.42 ± 0.23% | 96.68 ± 0.11% | +5.67 |
+
+结论：
+- **1-shot 就有增益**：77.16%，比 zero-shot 高 1.41；说明文本头 + LoRA 不是靠样本量堆出来的。
+- **1→2 基本持平**，2→4→8→16 稳步涨；4-shot 是低预算下的好折中（78.36%，+2.61）。
+- 增益随 shots 单调增大：+1.41 → +1.40 → +2.61 → +4.26 → +5.67。
+- 1-shot 的训练准确率已经 96–98%，但测试没有崩，说明文本头冻结确实在抑制过拟合。
+
 ---
 
 ## 5. 关键结论（当前可写进论文的版本）
@@ -193,6 +211,7 @@ python scripts/run_lora.py --shots 16 --epochs 5 --seeds 0,1,2 --head-init text 
 6. **rank 在 8 饱和**：r=8 81.42%，r=16 81.55% 但参数翻倍；r=2 也有 80.53%，参数效率高。
 7. **语言初始化是主要增益来源**：同 5 epochs，随机头 79.90%，文本头冻结 81.42%，差 +1.52。
 8. **头不需要放太开**：文本头微调 1e-4 只多 +0.41（噪声内），1e-2 直接掉到 76.38%；alpha 在 16–32 饱和。
+9. **低样本也有效**：1-shot 77.16%（+1.41），4-shot 78.36%（+2.61），8-shot 80.01%（+4.26），16-shot 81.42%（+5.67）；1→2 基本持平。
 
 ---
 
@@ -301,6 +320,8 @@ python scripts/run_lora.py --shots 8 --epochs 5 --seeds 0,1,2 --head-init text -
 
 回答：低样本下 LoRA 的增益是否更大？这是论文里最有说服力的一张图之一。
 
+结果见 §4 的“2026-12-16：E shots”。
+
 ---
 
 ## 7. 代码改动清单
@@ -331,6 +352,8 @@ python scripts/run_lora.py --shots 8 --epochs 5 --seeds 0,1,2 --head-init text -
 | `scripts/run_linear_probe.py` | 16-shot / full linear probe |
 | `scripts/run_lora.py` | LoRA + 文本头主实验与消融 |
 | `scripts/aggregate_results.py` | 结果汇总 |
+| `scripts/plot_data_efficiency.py` | shots–Top-1 曲线 |
+| `reports/figures/data_efficiency.png` | data efficiency 图 |
 | `experiments/results/zero_shot.csv` | zero-shot |
 | `experiments/results/linear_probe.csv` | linear probe |
 | `experiments/results/lora.csv` | 随机头 v1 |
