@@ -408,6 +408,38 @@ python scripts/summarize_ci.py           # 读 validation_*.csv + linear_probe.c
 
 ---
 
+#### 配对显著性检验（2026-12-19）
+
+`scripts/paired_tests.py`：同一 seed 下两两配对，报差值、按 seed 重采样的 bootstrap 95% CI、配对 t（df=n−1）与 Wilcoxon 精确检验；只比较共同 seed ≥5 的配置，输出 `experiments/results/paired_tests.md`（含 3 seeds 扫描版的版本为 `paired_tests_3seed.md`）。
+
+```powershell
+python scripts/paired_tests.py                                  # 主表：5 seeds
+python scripts/paired_tests.py --min-seeds 3 --out experiments/results/paired_tests_3seed.md
+```
+
+| 对比（A − B） | 差值 | bootstrap 95% CI | p(t) | 显著 |
+|---|---:|---|---:|---|
+| CIFAR LoRA − CLIP-Adapter | +3.09 | [+2.94, +3.24] | <0.001 | 是 |
+| CIFAR LoRA − CoOp | +5.28 | [+4.68, +5.92] | 0.0001 | 是 |
+| CIFAR LoRA − linear probe | +6.53 | [+6.34, +6.81] | <0.001 | 是 |
+| CIFAR Adapter − CoOp | +2.19 | [+1.56, +2.78] | 0.0028 | 是 |
+| CIFAR CoOp − linear probe | +1.25 | [+0.48, +2.02] | 0.0473 | 是（边缘） |
+| Flowers LoRA 随机头 − Adapter | +2.82 | [+2.69, +2.94] | <0.001 | 是 |
+| Flowers LoRA 随机头 − CoOp | +3.82 | [+3.48, +4.09] | <0.001 | 是 |
+| Flowers LoRA 随机头 − 文本头 | +5.19 | [+4.88, +5.50] | <0.001 | 是 |
+| Flowers Adapter − CoOp | +1.00 | [+0.65, +1.37] | 0.0077 | 是 |
+| Flowers 文本头 − CoOp | −1.37 | [−1.67, −0.98] | 0.0024 | 是（文本头更差） |
+| Flowers linear probe − 文本头 | +0.84 | [+0.56, +1.11] | 0.0063 | 是（文本头更差） |
+| Flowers CoOp − linear probe | +0.54 | [−0.18, +0.91] | 0.0669 | 否 |
+
+结论：
+1. 论文里的核心差距全部显著：LoRA 领先最强基线 CIFAR +3.09、Flowers +2.82；Flowers 随机头领先文本头 +5.19。
+2. 细粒度上文本头不仅低于随机头，还显著低于 CLIP-Adapter（−2.37）、CoOp（−1.37）和 linear probe（−0.84），负结果很硬。
+3. **方法学限制**：n=5 时 Wilcoxon/符号翻转的 p 下限是 0.0625，非参数检验不可能达到 0.05。所以主证据用「配对 t + bootstrap CI」，并在论文里明确写；若审稿人要求非参数显著，需要 10 seeds（成本约 2 倍 LoRA 训练时间，可后续补）。
+4. CoOp 与 linear probe 在 Flowers 上差异不显著（p=0.067），正文不要写“CoOp 优于 linear”。
+
+---
+
 ## 5. 关键结论（当前可写进论文的版本）
 
 1. **16-shot 下，随机分类头是主要瓶颈**：即使 LoRA 改了特征，随机头也会把 1600 张图背下来。文本原型初始化把 zero-shot 的语言先验保留下来，头不需要从零学。

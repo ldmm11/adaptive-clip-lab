@@ -229,6 +229,25 @@ alpha（r=8）：8 → 81.00；16 → 81.42；32 → 81.53。结论：r=8 是拐
 
 图 4：[epoch_curves.png](../figures/epoch_curves.png)（val 曲线 + val 选轮处的完整测试集点）。
 
+#### 4.5.2 Significance of the main gaps（2026-12-19 新增）
+
+同 seed 配对比较（n=5）：配对 t（df=4）+ 按 seed 重采样 20,000 次的 bootstrap 95% CI。
+
+| 对比（A − B） | 差值 | bootstrap 95% CI | p(t) |
+|---|---:|---|---:|
+| CIFAR LoRA − CLIP-Adapter | +3.09 | [+2.94, +3.24] | <0.001 |
+| CIFAR LoRA − CoOp | +5.28 | [+4.68, +5.92] | 0.0001 |
+| CIFAR LoRA − linear probe | +6.53 | [+6.34, +6.81] | <0.001 |
+| Flowers LoRA 随机头 − CLIP-Adapter | +2.82 | [+2.69, +2.94] | <0.001 |
+| Flowers LoRA 随机头 − CoOp | +3.82 | [+3.48, +4.09] | <0.001 |
+| Flowers LoRA 随机头 − 文本头 | +5.19 | [+4.88, +5.50] | <0.001 |
+| Flowers 文本头 − CLIP-Adapter | −2.37 | [−2.61, −2.14] | 0.0001 |
+| Flowers CoOp − linear probe | +0.54 | [−0.18, +0.91] | 0.0669（不显著） |
+
+报告规范（必须写进 Method / Limitations）：
+- n=5 时非参数检验（Wilcoxon / 符号翻转）的 p 下限为 0.0625，因此主证据用配对 t + bootstrap CI；若要非参数显著需 10 seeds。
+- 所有百分比为 5 seeds 均值，CI 见 `experiments/results/paired_tests.md` 与 `ci_summary.md`。
+
 #### 4.6 Data efficiency and Pareto
 
 - 图 2：CIFAR-100 shots 1/2/4/8/16 → 77.16/77.15/78.36/80.01/81.42；zero-shot 75.75 虚线。
@@ -265,7 +284,8 @@ alpha（r=8）：8 → 81.00；16 → 81.42；32 → 81.53。结论：r=8 是拐
 - 两个数据集（CIFAR-100 粗粒度、Flowers102 细粒度）；还需要 DTD/Stanford Cars 扩展。
 - 单 backbone（ViT-B/32）；更大 backbone 未验证。
 - LoRA 与两个基线都已用 val 选轮；linear probe 是闭式/固定配置，无 epoch 调参。
-- 5 seeds 已完成，95% CI 见 experiments/results/ci_summary.md；CI 很窄（LoRA CIFAR ±0.16、Flowers ±0.24/±0.41），但未做正式的配对显著性检验。
+- 5 seeds 已完成，95% CI 见 experiments/results/ci_summary.md；配对 t + bootstrap 检验见 paired_tests.md（核心差距均显著）。
+- 非参数检验在 n=5 时 p 下限 0.0625，论文需说明统计口径；要非参数显著需补到 10 seeds。
 - 基线预算只扫了 2–3 个值（CoOp 20/40/50，CLIP-Adapter 20/30/50），lr / ctx 数 / bottleneck 未做网格搜索。
 - CoOp 对预算敏感（CIFAR 20→50 轮掉 0.67）；论文里要报告预算选择规则，避免只挑最好看的数字。
 - 未做全量微调、未做检索任务；这些是后续工作。
@@ -407,7 +427,7 @@ Fig. 1 建议画法：
 10. **“是不是只是调参/seed 运气？”**
    - 已经跑到 5 seeds：CIFAR 81.30 ± 0.13（95% CI ±0.16）；Flowers 随机头 96.61 ± 0.19、文本头 91.42 ± 0.33（±0.41）；CI 很窄，不靠挑 seed。
    - 早先文本头 ±8.71 的大方差是 5 轮欠拟合造成的，已用 val 协议修正，不能拿旧数字当结论。
-   - 剩余：配对显著性检验（bootstrap / Wilcoxon），逐 seed 值见 `experiments/results/ci_summary.md`。
+   - 剩余：非参数检验受 n=5 限制（p 下限 0.0625），主证据用配对 t + bootstrap CI；要非参数显著需补到 10 seeds。
 
 ---
 

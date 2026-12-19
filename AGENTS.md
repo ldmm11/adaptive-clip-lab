@@ -49,6 +49,7 @@ python scripts/run_lora.py --shots 16 --epochs 1 --limit-test 500
 # 汇总 / 绘图
 python scripts/aggregate_results.py experiments/results --out experiments/results/summary.md
 python scripts/summarize_ci.py   # 5 seeds + 95% CI → ci_summary.md
+python scripts/paired_tests.py   # 同 seed 配对 t + bootstrap CI + Wilcoxon → paired_tests.md
 python scripts/plot_pareto.py
 python scripts/plot_pareto_cross_dataset.py
 python scripts/plot_data_efficiency.py
@@ -71,6 +72,7 @@ python scripts/plot_curves.py
 | `prepare_flowers102.py` | Flowers102 zip 转 parquet |
 | `aggregate_results.py` | 汇总多个结果 CSV 为 mean±std 的 Markdown 表，跳过 `limit_test > 0` 行，按 dataset/method/shots/targets/r/head_init/freeze_head/normalize/epochs 分组 |
 | `summarize_ci.py` | 读 `validation_*.csv` + `linear_probe.csv` + `zero_shot.csv`，按 seed 算 mean/std 与 95% CI（t 分布），写 `experiments/results/ci_summary.md` |
+| `paired_tests.py` | 同 seed 两两配对：差值、bootstrap 95% CI、配对 t、Wilcoxon 精确检验；默认只比较共同 seed ≥5，写 `experiments/results/paired_tests.md` |
 | `plot_pareto.py`、`plot_pareto_cross_dataset.py`、`plot_data_efficiency.py`、`plot_curves.py` | 出图到 `reports/figures/`（png + pdf） |
 
 ### 结果 CSV 约定
@@ -86,7 +88,7 @@ python scripts/plot_curves.py
 - **不要跨协议比较**（例如随机头 30 epochs 的 49.84% 不能和文本头 5 epochs 的 81.42% 直接比）。
 - 逐轮 test 曲线只用于分析，不用于选模型；正式用 `--val-shots` 验证集选择（`--val-shots` 必须配合 `--eval-every > 0`）。
 - **正式协议（2026-12-18 起，全部方法统一）**：CIFAR 16 train + 16 val / 类、Flowers 16 train + 4 val / 类；按 val Top-1 选 epoch；LoRA 10ep、CoOp 20/40ep、CLIP-Adapter 20/50ep，预算也用 val 选（不看测试集）；训练结束用完整测试集复评该轮权重；每个 seed 跑完立即落盘。
-- 主表已统一为 **5 seeds（0–4）**；95% CI 由 `scripts/summarize_ci.py` 计算（t 分布，df=4，t=2.776），输出 `experiments/results/ci_summary.md`；尚未做配对显著性检验。
+- 主表已统一为 **5 seeds（0–4）**；95% CI 由 `summarize_ci.py` 计算，配对检验（配对 t + bootstrap CI）由 `paired_tests.py` 计算。核心差距均显著；但 n=5 时非参数检验 p 下限为 0.0625，论文需说明统计口径。
 - `run_coop.py` / `run_clip_adapter.py` 也已支持 `--val-shots`、`--eval-every`、`--val-out`、`--curve-out`，输出 schema 与 LoRA 的 `validation_*.csv` / `curve_*.csv` 一致。
 - 论文口径：数字一律从 CSV 取，不凭记忆；保留负结果（Flowers102 文本头失败）；措辞不用「首次 / SOTA / 全面最优」。
 
