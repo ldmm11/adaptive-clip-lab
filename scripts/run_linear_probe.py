@@ -8,6 +8,7 @@ Usage:
 import argparse
 import csv
 import io
+import json
 import os
 import time
 from datetime import datetime
@@ -46,9 +47,10 @@ CLASSES = [
 class CIFAR100Parquet(Dataset):
     classes = CLASSES
 
-    def __init__(self, path, transform):
+    def __init__(self, path, transform, classes=None):
         self.df = pd.read_parquet(path, columns=["img", "fine_label"])
         self.transform = transform
+        self.classes = classes or CLASSES
 
     def __len__(self):
         return len(self.df)
@@ -61,11 +63,21 @@ class CIFAR100Parquet(Dataset):
         return image, int(row["fine_label"])
 
 
+def get_classes(args):
+    """从 --classes-json 读取类名；没有则回退 CIFAR-100。"""
+    classes_json = getattr(args, "classes_json", "")
+    if classes_json and Path(classes_json).exists():
+        return json.loads(Path(classes_json).read_text(encoding="utf-8"))
+    return CLASSES
+
+
 def parse_args():
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", default="ViT-B-32")
     parser.add_argument("--pretrained", default="weights/open_clip_pytorch_model.bin")
     parser.add_argument("--data-root", default="data/cifar100")
+    parser.add_argument("--dataset", default="cifar100")
+    parser.add_argument("--classes-json", default="")
     parser.add_argument("--batch-size", type=int, default=128)
     parser.add_argument("--shots", type=int, default=0, help="0 = full training set")
     parser.add_argument("--seeds", default="0,1,2")
@@ -88,13 +100,15 @@ def extract_features(model, loader, device):
 
 
 def get_features(args, split, model, preprocess, device):
-    cache = Path("experiments/features") / f"cifar100_{split}_{args.model}.pt"
+    dataset_name = getattr(args, "dataset", "cifar100")
+    cache = Path("experiments/features") / f"{dataset_name}_{split}_{args.model}.pt"
     if cache.exists():
         obj = torch.load(cache, map_location="cpu")
         print(f"Loaded cached features: {cache}")
         return obj["feats"], obj["labels"], 0.0
+    classes = get_classes(args)
     dataset = CIFAR100Parquet(
-        Path(args.data_root) / f"{split}.parquet", transform=preprocess
+        Path(args.data_root) / f"{split}.parquet", transform=preprocess, classes=classes
     )
     loader = DataLoader(
         dataset,
@@ -114,10 +128,26 @@ def few_shot_indices(labels, shots, seed):
     rng = np.random.default_rng(seed)
     chosen = []
     labels_np = labels.numpy()
-    for cls in range(len(CLASSES)):
+    n_classes = int(labels_np.max()) + 1
+    for cls in range(n_classes):
         idx = np.where(labels_np == cls)[0]
         chosen.extend(rng.choice(idx, size=min(shots, len(idx)), replace=False))
     return np.array(sorted(chosen))
+
+
+def few_shot_split_indices(labels, shots, val_shots, seed):
+    """每类抽 shots 张训练 + val_shots 张验证，两份不重叠。"""
+    rng = np.random.default_rng(seed)
+    labels_np = labels.numpy()
+    n_classes = int(labels_np.max()) + 1
+    train_idx, val_idx = [], []
+    for cls in range(n_classes):
+        idx = np.where(labels_np == cls)[0]
+        take = min(shots + val_shots, len(idx))
+        chosen = rng.choice(idx, size=take, replace=False)
+        train_idx.extend(chosen[:shots])
+        val_idx.extend(chosen[shots:shots + val_shots])
+    return np.array(sorted(train_idx)), np.array(sorted(val_idx))
 
 
 def topk_accuracy(proba, labels, k=5):
@@ -171,7 +201,7 @@ def main():
             {
                 "time": datetime.now().isoformat(timespec="seconds"),
                 "model": args.model,
-                "dataset": "cifar100",
+                "dataset": getattr(args, "dataset", "cifar100"),
                 "method": "linear_probe",
                 "shots": args.shots if args.shots else "full",
                 "seed": seed,

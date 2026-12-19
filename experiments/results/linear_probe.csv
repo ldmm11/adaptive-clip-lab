@@ -3,3 +3,10 @@ time,model,dataset,method,shots,seed,n_train,top1,top5,feature_time_s,fit_time_s
 2026-12-10T21:18:31,ViT-B-32,cifar100,linear_probe,16,0,1600,0.7437,0.9424,0.0,0.8
 2026-12-10T21:18:32,ViT-B-32,cifar100,linear_probe,16,1,1600,0.7462,0.9415,0.0,0.7
 2026-12-10T21:18:33,ViT-B-32,cifar100,linear_probe,16,2,1600,0.7498,0.9398,0.0,0.8
+2026-12-17T20:11:10,ViT-B-32,flowers102,linear_probe,16,0,1632,0.9228,0.9802,79.5,0.7
+2026-12-17T20:11:11,ViT-B-32,flowers102,linear_probe,16,1,1632,0.9231,0.9803,79.5,0.5
+2026-12-17T20:11:11,ViT-B-32,flowers102,linear_probe,16,2,1632,0.9236,0.9815,79.5,0.6
+2026-12-19T00:01:11,ViT-B-32,cifar100,linear_probe,16,3,1600,0.7496,0.9448,0.0,1.2
+2026-12-19T00:01:12,ViT-B-32,cifar100,linear_probe,16,4,1600,0.7491,0.9421,0.0,1.1
+2026-12-19T00:01:27,ViT-B-32,flowers102,linear_probe,16,3,1632,0.9208,0.9821,0.0,1.2
+2026-12-19T00:01:29,ViT-B-32,flowers102,linear_probe,16,4,1632,0.9226,0.9824,0.0,1.2

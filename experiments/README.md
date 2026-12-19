@@ -49,12 +49,16 @@
 | zero-shot | 文本原型 | 是 | 0 | 75.75% | 93.78% | 0 | 基线 |
 | linear probe（16-shot） | 逻辑回归 | 是 | – | 74.66 ± 0.31% | 94.12 ± 0.13% | 51,300 | 冻结特征 |
 | linear probe（full） | 逻辑回归 | 是 | – | 84.57% | 97.58% | 51,300 | 参考上限 |
+| CoOp（best，AdamW 20ep） | 可学习 prompt | 是 | 20 | 76.39 ± 0.66% | 94.55% | 8,192 | prompt-only |
+| CLIP-Adapter（best，5ep） | 文本原型，冻结 | 是 | 5 | 78.51 ± 0.07% | 95.68% | 131,712 | 视觉瓶颈适配器 |
 | LoRA + 随机头（v1） | 随机线性 | 否 | 30 | 49.84 ± 1.32% | 77.32 ± 1.27% | 936,036 | 严重过拟合 |
 | LoRA + 随机头 + 归一化（v1.5） | 随机线性 | 是 | 30 | 69.24%（seed 0） | 91.18% | 936,036 | 仍过拟合 |
 | LoRA + 文本头（30 epochs，seed 0） | 文本原型，冻结 | 是 | 30 | 81.24%（best 81.80@5） | 96.56%（best 96.78@5） | 884,736 | 5 轮后基本平坦 |
 | **LoRA + 文本头（主结果）** | **文本原型，冻结** | **是** | **5** | **81.42 ± 0.23%** | **96.68 ± 0.11%** | **884,736** | **当前最佳** |
 
 主结果相对 zero-shot：**+5.67**；相对 16-shot linear probe：**+6.76**。
+
+参数效率图：`reports/figures/pareto_params_top1.png`（`python scripts/plot_pareto.py`）。横轴是 symlog 参数规模，越靠左上越好；linear probe 被 zero-shot 支配，标成灰色。
 
 ---
 
@@ -199,6 +203,209 @@ python scripts/run_lora.py --shots 16 --epochs 5 --seeds 0,1,2 --head-init text 
 - 增益随 shots 单调增大：+1.41 → +1.40 → +2.61 → +4.26 → +5.67。
 - 1-shot 的训练准确率已经 96–98%，但测试没有崩，说明文本头冻结确实在抑制过拟合。
 
+### 2026-12-16：CoOp 基线（W2）
+
+```powershell
+python scripts/run_coop.py --shots 16 --epochs 5 --seeds 0,1,2 --optimizer adamw --lr 2e-3 --tag coop_ctx16_5ep --out experiments/results/coop.csv
+python scripts/run_coop.py --shots 16 --epochs 20 --seeds 0,1,2 --optimizer adamw --lr 2e-3 --tag coop_ctx16_20ep --out experiments/results/coop.csv
+python scripts/run_coop.py --shots 16 --epochs 50 --seeds 0,1,2 --optimizer adamw --lr 2e-3 --tag coop_ctx16_50ep --out experiments/results/coop.csv
+python scripts/run_coop.py --shots 16 --epochs 20 --seeds 0,1,2 --optimizer sgd --lr 0.002 --tag coop_sgd_20ep --out experiments/results/coop.csv
+python scripts/run_coop.py --shots 16 --epochs 50 --seeds 0,1,2 --optimizer sgd --lr 0.002 --tag coop_sgd_50ep --out experiments/results/coop.csv
+```
+
+输出：`experiments/results/coop.csv`。`n_ctx=16`，只训练 8,192 个 prompt context 参数。
+
+| 设置 | Top-1 | Top-5 | 训练时间 |
+|---|---:|---:|---:|
+| AdamW 5ep | 72.28 ± 0.47% | 92.37% | 12 s |
+| AdamW 20ep | **76.39 ± 0.66%** | 94.55% | 48 s |
+| AdamW 50ep | 75.42 ± 0.50% | 94.17% | 120 s |
+| SGD 20ep | 75.75 ± 0.35% | 94.50% | 48 s |
+| SGD 50ep | 75.49 ± 0.66% | 94.19% | 120 s |
+
+结论：
+- 最佳 CoOp 是 AdamW 20ep：76.39%，只比 zero-shot 高 0.64，比 LoRA + 文本头低 **5.03**。
+- 50 epochs 训练准确率到 97–99%，测试反而下降，prompt-only 也会过拟合。
+- CoOp 只有 8,192 参数，参数效率高，但容量不足以替代视觉特征适配。
+
+### 2026-12-16：CLIP-Adapter 基线（W2）
+
+```powershell
+python scripts/run_clip_adapter.py --shots 16 --epochs 5 --seeds 0,1,2 --tag clip_adapter_5ep --out experiments/results/clip_adapter.csv
+python scripts/run_clip_adapter.py --shots 16 --epochs 20 --seeds 0,1,2 --tag clip_adapter_20ep --out experiments/results/clip_adapter.csv
+python scripts/run_clip_adapter.py --shots 16 --epochs 50 --seeds 0,1,2 --tag clip_adapter_50ep --out experiments/results/clip_adapter.csv
+```
+
+输出：`experiments/results/clip_adapter.csv`。视觉瓶颈适配器（bottleneck=4，α=0.2），文本头冻结。
+
+| 设置 | Top-1 | Top-5 | 训练时间 |
+|---|---:|---:|---:|
+| 5ep | **78.51 ± 0.07%** | 95.68% | 0.3 s |
+| 20ep | 77.97 ± 0.38% | 94.90% | 1.5 s |
+| 50ep | 77.82 ± 0.37% | 94.79% | 3.5 s |
+
+结论：
+- 最佳 CLIP-Adapter 是 5ep：78.51%，比 zero-shot 高 2.76，比 CoOp 高 2.12。
+- 但仍比 LoRA + 文本头低 2.91；20/50 epochs 训练到 99–100%，测试下降。
+- 参数量 131,712（0.087%），处于 CoOp（8k）和 LoRA（885k）之间；精度也正好在两者之间，形成清晰的参数效率阶梯。
+
+### 2026-12-17：Flowers102 跨数据验证（P0）
+
+协议：
+- 训练池 = 官方 train + val（2,040 张，20 张/类），保证 16-shot 可行；
+- 测试集 = 官方 test（6,149 张），102 类；
+- 16-shot = 1,632 张；3 seeds；LoRA/CLIP-Adapter 5 epochs，CoOp 20 epochs。
+
+```powershell
+python scripts/run_zero_shot.py --pretrained weights/open_clip_pytorch_model.bin --parquet data/flowers102/test.parquet --dataset flowers102 --classes-json data/flowers102/classes.json --out experiments/results/zero_shot.csv
+python scripts/run_linear_probe.py --dataset flowers102 --data-root data/flowers102 --classes-json data/flowers102/classes.json --shots 16 --seeds 0,1,2 --out experiments/results/linear_probe.csv
+python scripts/run_lora.py --dataset flowers102 --data-root data/flowers102 --classes-json data/flowers102/classes.json --shots 16 --epochs 5 --seeds 0,1,2 --head-init text --freeze-head --tag lora_flowers_text --out experiments/results/lora_flowers.csv
+python scripts/run_coop.py --dataset flowers102 --data-root data/flowers102 --classes-json data/flowers102/classes.json --shots 16 --epochs 20 --seeds 0,1,2 --optimizer adamw --lr 2e-3 --tag coop_flowers_20ep --out experiments/results/coop.csv
+python scripts/run_clip_adapter.py --dataset flowers102 --data-root data/flowers102 --classes-json data/flowers102/classes.json --shots 16 --epochs 5 --seeds 0,1,2 --tag clip_adapter_flowers_5ep --out experiments/results/clip_adapter.csv
+python scripts/run_clip_adapter.py --dataset flowers102 --data-root data/flowers102 --classes-json data/flowers102/classes.json --shots 16 --epochs 20 --seeds 0,1,2 --tag clip_adapter_flowers_20ep --out experiments/results/clip_adapter.csv
+```
+
+| 方法 | Top-1 | Top-5 | 参数 |
+|---|---:|---:|---:|
+| zero-shot | 70.40 | 85.51 | 0 |
+| linear probe 16-shot | 92.32 ± 0.04% | 98.07% | 51,300 |
+| CoOp 20ep | 90.70 ± 0.85% | 98.81% | 8,192 |
+| CLIP-Adapter 5ep | 85.03 ± 0.52% | 96.98% | 131,712 |
+| CLIP-Adapter 20ep | 92.77 ± 0.26% | 99.18% | 131,712 |
+| LoRA 随机头 5ep | 95.80 ± 0.43% | 99.40% | 937,062 |
+| **LI-LoRA 文本头 5ep（冻结）** | **84.63 ± 8.71%** | **96.19 ± 2.41%** | **884,736** |
+| 文本头可训练 1e-4 | 89.84 ± 5.98% | 98.19 ± 1.54% | 937,062 |
+
+结论：
+- Flowers102 上 linear probe **92.32** 远高于 zero-shot **70.40**，说明 CIFAR-100 的“线性头低于零样本”不是普遍现象，而是数据集相关。
+- **文本头冻结在 Flowers102 上失败**：84.63 ± 8.71，远低于随机头的 95.80；seed 间从 75.54 到 92.89，方差极大。
+- **文本头可训练 1e-4 只能救回一部分**：89.84 ± 5.98，比冻结高 5.21，但仍比随机头低 5.96。说明问题不只在“冻结”，文本原型本身对细粒度花种就不够强。
+- CLIP-Adapter 20ep 92.77 是最强非 LoRA 基线；5ep 只有 85.03，说明适配器在 Flowers102 上需要更多轮。
+- CoOp 90.70，低于 linear probe；prompt-only 仍然不够。
+- 结论：视觉 LoRA 是共同成分，但分类器要匹配数据粒度；粗粒度 CIFAR 用冻结文本头，细粒度 Flowers 用随机头。
+
+跨数据 Pareto：[pareto_cross_dataset.png](../reports/figures/pareto_cross_dataset.png)（PDF 同目录）。
+
+一句话：
+> **没有万能分类器：CIFAR-100 冻结文本头最好（81.27），Flowers102 随机头最好（96.67）；Flowers 上文本头 91.54 甚至低于 CoOp 92.88 / CLIP-Adapter 93.88。视觉适配是共同成分，分类器必须匹配数据粒度。**
+
+> **2026-12-17 修正**：上面 Flowers 的 LoRA 数字是 5 轮（欠拟合）。改成 val 选轮 + 10 轮后，随机头 96.67 ± 0.25、冻结文本头 91.54 ± 0.29，详见下一节。CIFAR-100 不受影响（81.27 ± 0.15）。
+
+---
+
+### 2026-12-17：validation split 与 epoch 曲线（P0）
+
+目的：此前所有 LoRA 结果都是「5 epochs 定死 + 用测试集挑最佳轮」，有两个漏洞：(1) 没有验证集，无法排除用测试集调 epoch；(2) 不知道 5 epochs 是否已经最优。
+
+改动：
+- `run_linear_probe.few_shot_split_indices`：每类抽 `shots` 张训练 + `val_shots` 张验证，两份不重叠；
+- `run_lora.py` 新增 `--val-shots`、`--val-out`、`--val-curve-out`、`--curve-test-limit`、`--eval-batch-size`；每个 epoch 记 val + 曲线测试子集；按 val Top-1 选 epoch，用 `snapshot/restore` 只保存 LoRA + 头，训练结束后 **用完整测试集复评该轮权重**；每跑完一个 seed 立即落盘，长任务中断不丢结果；
+- `plot_curves.py`：画 val 曲线（mean±std）并标出「val 选轮 + 完整测试集」点 → `reports/figures/epoch_curves.png/pdf`。
+
+协议：
+- CIFAR-100：16 train + 16 val / 类（1,600 / 1,600），10 epochs，`--eval-every 1`；
+- Flowers102：16 train + 4 val / 类（1,632 / 408），10 epochs，`--eval-every 2`；
+- 注意：`few_shot_split_indices` 的随机序列与旧的 `few_shot_indices` 不同，训练子集不完全一样，所以与 5-epoch 数字有 ±0.2 的正常波动。
+
+```powershell
+# CIFAR-100
+python scripts/run_lora.py --dataset cifar100 --shots 16 --val-shots 16 --epochs 10 --seeds 0,1,2 --lr 1e-4 --head-lr 1e-2 --head-init text --freeze-head --eval-every 1 --curve-test-limit 300 --tag lora_cifar_textF_val --out experiments/results/lora_text_head_val.csv --val-out experiments/results/validation_cifar.csv --val-curve-out experiments/results/curve_cifar_val.csv
+
+# Flowers102 随机头
+python scripts/run_lora.py --dataset flowers102 --data-root data/flowers102 --classes-json data/flowers102/classes.json --shots 16 --val-shots 4 --epochs 10 --seeds 0,1,2 --lr 1e-4 --head-lr 1e-2 --head-init random --eval-every 2 --curve-test-limit 300 --tag lora_flowers_random_val --out experiments/results/lora_flowers_val.csv --val-out experiments/results/validation_flowers.csv --val-curve-out experiments/results/curve_flowers_val.csv
+
+# Flowers102 冻结文本头
+python scripts/run_lora.py --dataset flowers102 --data-root data/flowers102 --classes-json data/flowers102/classes.json --shots 16 --val-shots 4 --epochs 10 --seeds 0,1,2 --lr 1e-4 --head-lr 1e-2 --head-init text --freeze-head --eval-every 2 --curve-test-limit 300 --tag lora_flowers_textF_val --out experiments/results/lora_flowers_val.csv --val-out experiments/results/validation_flowers.csv --val-curve-out experiments/results/curve_flowers_val.csv
+```
+
+| 数据集 / 方法 | 5ep（测试集挑轮） | 10ep（val 挑轮） | 三个 seed 选中的 epoch |
+|---|---:|---:|---|
+| CIFAR-100 LoRA + 冻结文本头 | 81.42 ± 0.23 | **81.27 ± 0.15** | 10 / 10 / 10 |
+| Flowers102 LoRA + 随机头 | 95.80 ± 0.43 | **96.67 ± 0.25** | 10 / 10 / 10 |
+| Flowers102 LoRA + 冻结文本头 | 84.63 ± 8.71 | **91.54 ± 0.29** | 10 / 10 / 10 |
+
+逐 seed（val 选轮 → 完整测试集）：CIFAR 81.43 / 81.14 / 81.25；Flowers 随机头 96.44 / 96.63 / 96.93；Flowers 文本头 91.59 / 91.80 / 91.22。
+
+结论：
+1. **CIFAR-100 结论稳健**：val 三轮都选到最后一轮，10 轮内没有过拟合迹象；81.27 与 5 轮的 81.42 在噪声内，原来的「5 epochs」不是问题。
+2. **Flowers102 随机头被 5 epochs 低估**：95.80 → 96.67（+0.87），val 同样选到第 10 轮，说明 5 轮是欠拟合。论文里 Flowers 的 LoRA 主结果应改用 10 轮数字。
+3. **Flowers102 冻结文本头的「崩溃」是训练不足**：84.63 ± 8.71 → 91.54 ± 0.29，方差从 8.71 掉到 0.29。之前 seed0 的 75.54 主要是没训够，不能写成「语言先验崩溃」。修正后的表述：**细粒度上文本头仍显著低于随机头（91.54 vs 96.67，差 5.13），但差距稳定、可复现，不是随机失败**。
+4. 由此，论文里的核心负结果要从「文本头崩溃、方差极大」改成「文本头稳定地低 5 个点」，故事不变（语言先验在细粒度上仍不够），但数字必须全换。
+5. 未解决：CoOp / CLIP-Adapter 的历史数字仍是「按测试集挑 epoch」，没有 val 协议；要么补跑（`run_coop.py`/`run_clip_adapter.py` 还没有 `--val-shots`），要么在 limitations 里明确写。
+
+曲线图：[epoch_curves.png](../reports/figures/epoch_curves.png)（PDF 同目录）。
+
+#### 基线补 val 协议（2026-12-18）
+
+`run_coop.py` / `run_clip_adapter.py` 现在同样支持 `--val-shots`、`--eval-every`、`--val-out`、`--curve-out`；每个 seed 落盘，val 选轮后只评一次完整测试集。
+
+```powershell
+# CoOp（预算扫描：20 / 40 / 50 轮）
+python scripts/run_coop.py --shots 16 --val-shots 16 --epochs 20 --seeds 0,1,2 --optimizer adamw --lr 2e-3 --n-ctx 16 --eval-every 1 --tag coop_cifar_val --out experiments/results/coop_val.csv --val-out experiments/results/validation_cifar.csv --curve-out experiments/results/curve_cifar_val.csv
+python scripts/run_coop.py --dataset flowers102 --data-root data/flowers102 --classes-json data/flowers102/classes.json --shots 16 --val-shots 4 --epochs 40 --seeds 0,1,2 --optimizer adamw --lr 2e-3 --n-ctx 16 --eval-every 1 --tag coop_flowers_val40 --out experiments/results/coop_val.csv --val-out experiments/results/validation_flowers.csv --curve-out experiments/results/curve_flowers_val.csv
+
+# CLIP-Adapter
+python scripts/run_clip_adapter.py --shots 16 --val-shots 16 --epochs 20 --seeds 0,1,2 --eval-every 1 --tag clip_adapter_cifar_val --out experiments/results/clip_adapter_val.csv --val-out experiments/results/validation_cifar.csv --curve-out experiments/results/curve_cifar_val.csv
+python scripts/run_clip_adapter.py --dataset flowers102 --data-root data/flowers102 --classes-json data/flowers102/classes.json --shots 16 --val-shots 4 --epochs 50 --seeds 0,1,2 --eval-every 1 --tag clip_adapter_flowers_val50 --out experiments/results/clip_adapter_val.csv --val-out experiments/results/validation_flowers.csv --curve-out experiments/results/curve_flowers_val.csv
+```
+
+| 数据集 / 方法 | 固定预算（旧，测试集挑轮） | val 协议（预算按 val 选） | 选中预算 / epoch |
+|---|---:|---:|---|
+| CIFAR-100 CoOp | 76.39 ± 0.66 | 76.11 ± 1.02 | 20ep / 20 |
+| CIFAR-100 CLIP-Adapter | 78.51 ± 0.07 | 78.18 ± 0.16 | 20ep / 20 |
+| Flowers102 CoOp | 90.70 ± 0.85 | **92.88 ± 0.64** | 40ep / 40 |
+| Flowers102 CLIP-Adapter | 92.77 ± 0.26 | **93.88 ± 0.04** | 50ep / 50 |
+
+> 2026-12-19 更新：补到 5 seeds 后为 CoOp 76.02 ± 0.80、Adapter 78.21 ± 0.27、Flowers CoOp 92.79 ± 0.48、Flowers Adapter 93.79 ± 0.13，见下一节 CI 表。
+
+预算扫描（同一份 val 选预算，不用测试集）：
+
+| 方法 | 短预算 | 长预算 | val 选的预算 |
+|---|---:|---:|---|
+| CIFAR CoOp | 20ep 76.11（val 0.7594） | 50ep 75.44（val 0.7542） | 20ep |
+| CIFAR Adapter | 20ep 78.18（val 0.7815） | 50ep 77.96（val 0.7773） | 20ep |
+| Flowers CoOp | 20ep 91.07 | 40ep 92.88 | 40ep |
+| Flowers Adapter | 30ep 93.55 | 50ep 93.88 | 50ep |
+
+结论：
+1. **两个基线在 Flowers102 上同样被 20 轮低估**：CoOp +2.18、CLIP-Adapter +1.11；之前“LoRA 大幅领先基线”的幅度被高估，需按新数字改写。
+2. 统一协议后的排序：Flowers102 → LoRA 随机头 96.67 > Adapter 93.88 > CoOp 92.88 ≈ linear probe 92.32 > LoRA 文本头 91.54 >> zero-shot 70.40；CIFAR-100 → LoRA 文本头 81.27 > Adapter 78.18 > CoOp 76.11 ≈ zero-shot 75.75 > linear probe 74.66。
+3. val 集只有 1,600（CIFAR）/ 408（Flowers）张，val 曲线噪声不小；但它的预算排序与测试集一致（四次扫描全部同向），因此“按 val 选预算”在这两个基线上可用。
+4. 新增注意点：CoOp 在 CIFAR 上 20→50 轮掉 0.67，说明它对预算敏感、且 val 与 test 方向一致；论文里不要只报 20 轮的旧数。
+
+---
+
+#### 5 seeds 与 95% CI（2026-12-19）
+
+补齐 seeds 3/4（种子 0/1/2 已有），共 5 seeds；`scripts/summarize_ci.py` 按 t 分布算 95% CI（df=n−1，n=5 时 t=2.776），输出 `experiments/results/ci_summary.md`。
+
+```powershell
+python scripts/summarize_ci.py           # 读 validation_*.csv + linear_probe.csv + zero_shot.csv
+```
+
+| 数据集 | 方法 | n | Top-1 | 95% CI |
+|---|---|---:|---:|---:|
+| CIFAR-100 | LoRA + 冻结文本头（10ep） | 5 | **81.30 ± 0.13** | ±0.16 |
+| CIFAR-100 | CLIP-Adapter（20ep） | 5 | 78.21 ± 0.27 | ±0.33 |
+| CIFAR-100 | CoOp（20ep） | 5 | 76.02 ± 0.80 | ±0.99 |
+| CIFAR-100 | zero-shot | – | 75.75 | – |
+| CIFAR-100 | linear probe | 5 | 74.77 ± 0.27 | ±0.33 |
+| Flowers102 | LoRA + 随机头（10ep） | 5 | **96.61 ± 0.19** | ±0.24 |
+| Flowers102 | CLIP-Adapter（50ep） | 5 | 93.79 ± 0.13 | ±0.16 |
+| Flowers102 | CoOp（40ep） | 5 | 92.79 ± 0.48 | ±0.60 |
+| Flowers102 | linear probe | 5 | 92.26 ± 0.11 | ±0.13 |
+| Flowers102 | LoRA + 冻结文本头（10ep） | 5 | 91.42 ± 0.33 | ±0.41 |
+| Flowers102 | zero-shot | – | 70.40 | – |
+
+逐 seed（CIFAR LoRA）：81.43 / 81.14 / 81.25 / 81.43 / 81.26；Flowers 随机头：96.44 / 96.63 / 96.93 / 96.58 / 96.49；Flowers 文本头：91.59 / 91.80 / 91.22 / 91.53 / 90.97。
+
+结论：
+1. 5 seeds 后所有主结论不变，CI 很窄（LoRA CIFAR ±0.16、Flowers ±0.24）。
+2. Flowers102 上随机头 − 文本头 = **5.19**，差值的 95% CI 约 ±0.5 → 显著；说明细粒度上语言原型确实不够。
+3. LoRA 领先最强基线：CIFAR +3.09（±0.37）、Flowers +2.82（±0.29）→ 两个数据集都显著，但幅度比以前写的“+11”小很多。
+4. **CIFAR 上 CoOp（76.02 ± 0.99）与零样本 75.75 的 CI 重叠**，不能说 CoOp 显著优于零样本；这修正了之前“CoOp 76.39”带来的印象。
+5. CIFAR 上 linear probe 74.77 **仍低于**零样本 75.75，且 5 seeds 稳定（±0.33）——这个反直觉现象是论文的第一个钩子，站得住。
+
 ---
 
 ## 5. 关键结论（当前可写进论文的版本）
@@ -206,12 +413,15 @@ python scripts/run_lora.py --shots 16 --epochs 5 --seeds 0,1,2 --head-init text 
 1. **16-shot 下，随机分类头是主要瓶颈**：即使 LoRA 改了特征，随机头也会把 1600 张图背下来。文本原型初始化把 zero-shot 的语言先验保留下来，头不需要从零学。
 2. **LoRA 的增益来自“改图像特征、不改语言分类器”**：冻结文本头后，初始就是 75.75，LoRA 把图像特征往文本原型方向推，5 轮到 81.42。
 3. **参数效率高**：884,736 个可训练参数（约 0.58%），训练 25 秒/seed，8 GB 显存足够。
-4. **不是 epoch 调出来的**：5–30 轮测试准确率在 81.2–81.8% 之间，结论对 epoch 不敏感。
+4. **不是 epoch 调出来的（已用验证集确认）**：CIFAR-100 每类留 16 张 val，10 轮里三轮都选到最后一轮，val 选轮 → 完整测试集 81.27 ± 0.15，和 5 轮的 81.42 ± 0.23 在噪声内；30 轮单 seed 也有 81.24。
 5. **MLP 是主要贡献者**：只插 MLP 81.05%，只插 `out_proj` 80.13%，两者都插 81.42%；`out_proj` 的边际增益 +0.37。
 6. **rank 在 8 饱和**：r=8 81.42%，r=16 81.55% 但参数翻倍；r=2 也有 80.53%，参数效率高。
 7. **语言初始化是主要增益来源**：同 5 epochs，随机头 79.90%，文本头冻结 81.42%，差 +1.52。
 8. **头不需要放太开**：文本头微调 1e-4 只多 +0.41（噪声内），1e-2 直接掉到 76.38%；alpha 在 16–32 饱和。
 9. **低样本也有效**：1-shot 77.16%（+1.41），4-shot 78.36%（+2.61），8-shot 80.01%（+4.26），16-shot 81.42%（+5.67）；1→2 基本持平。
+10. **CoOp 只调 prompt 不够**：最佳 CoOp 76.39%（AdamW 20ep，8,192 参数），比 zero-shot 高 0.64，但比 LoRA + 文本头低 5.03；增益主要来自视觉特征适配，而不只是 prompt。
+11. **CLIP-Adapter 是强基线但仍低 2.91**：最佳 78.51%（5ep，131,712 参数），比 zero-shot 高 2.76、比 CoOp 高 2.12，但比 LoRA + 文本头低 2.91；参数效率阶梯为 8k→76.39、132k→78.51、885k→81.42。
+12. **跨数据反转**：Flowers102 上 linear probe 92.32 > zero-shot 70.40；随机头 LoRA 96.67（10ep，val 选轮）最佳，文本头冻结 91.54、文本头可训练 1e-4 89.84（5ep），说明语言先验在细粒度数据上收益有限；分类器选择是数据集相关的。注意文本头的 84.63 ± 8.71 是 5 轮欠拟合的结果，改成 10 轮后是 91.54 ± 0.29，「崩溃」说法已废弃。
 
 ---
 
@@ -322,6 +532,26 @@ python scripts/run_lora.py --shots 8 --epochs 5 --seeds 0,1,2 --head-init text -
 
 结果见 §4 的“2026-12-16：E shots”。
 
+### F. CoOp 基线
+
+```powershell
+python scripts/run_coop.py --shots 16 --epochs 20 --seeds 0,1,2 --optimizer adamw --lr 2e-3 --tag coop_ctx16_20ep --out experiments/results/coop.csv
+```
+
+CoOp 复用 `experiments/features` 缓存，只训练 16×512 的 context；SGD 0.002 作为官方配方对照。
+
+结果见 §4 的“2026-12-16：CoOp 基线”。
+
+### G. CLIP-Adapter 基线
+
+```powershell
+python scripts/run_clip_adapter.py --shots 16 --epochs 5 --seeds 0,1,2 --tag clip_adapter_5ep --out experiments/results/clip_adapter.csv
+```
+
+冻结 CLIP，只训练视觉特征上的瓶颈残差适配器；文本头冻结。5 epochs 最佳，20/50 会过拟合。
+
+结果见 §4 的“2026-12-16：CLIP-Adapter 基线”。
+
 ---
 
 ## 7. 代码改动清单
@@ -351,9 +581,15 @@ python scripts/run_lora.py --shots 8 --epochs 5 --seeds 0,1,2 --head-init text -
 | `scripts/run_zero_shot.py` | zero-shot 基线 |
 | `scripts/run_linear_probe.py` | 16-shot / full linear probe |
 | `scripts/run_lora.py` | LoRA + 文本头主实验与消融 |
+| `scripts/run_coop.py` | CoOp prompt 基线 |
+| `scripts/run_clip_adapter.py` | CLIP-Adapter 视觉适配器基线 |
+| `scripts/prepare_flowers102.py` | Flowers102 zip 转 parquet |
+| `scripts/plot_pareto_cross_dataset.py` | 双数据集 Pareto 图 |
 | `scripts/aggregate_results.py` | 结果汇总 |
 | `scripts/plot_data_efficiency.py` | shots–Top-1 曲线 |
+| `scripts/plot_pareto.py` | 参数量–Top-1 Pareto 图 |
 | `reports/figures/data_efficiency.png` | data efficiency 图 |
+| `reports/figures/pareto_params_top1.png` | 参数效率 Pareto 图 |
 | `experiments/results/zero_shot.csv` | zero-shot |
 | `experiments/results/linear_probe.csv` | linear probe |
 | `experiments/results/lora.csv` | 随机头 v1 |

@@ -17,6 +17,7 @@ import pandas as pd
 
 
 GROUP_COLS = [
+    "dataset",
     "method",
     "shots",
     "targets",
@@ -30,8 +31,12 @@ GROUP_COLS = [
 
 def load_csvs(paths):
     frames = []
+    required = {"method", "top1"}
     for path in paths:
         df = pd.read_csv(path)
+        if not required.issubset(df.columns):
+            # 曲线 CSV / 验证集 CSV 结构不同，不参与主汇总
+            continue
         df["source"] = Path(path).name
         frames.append(df)
     return pd.concat(frames, ignore_index=True, sort=False)
@@ -107,6 +112,11 @@ def main():
     if "fit_time_s" in df.columns:
         df["train_time_s"] = df["train_time_s"].fillna(df["fit_time_s"])
 
+    # 老 CSV 没有 dataset 列时，默认 CIFAR-100
+    if "dataset" not in df.columns:
+        df["dataset"] = "cifar100"
+    df["dataset"] = df["dataset"].fillna("cifar100")
+
     # 分组列缺失时补 "-"
     for col in ["head_init", "freeze_head", "normalize"]:
         if col not in df.columns:
@@ -160,10 +170,13 @@ def main():
         lambda x: "-" if pd.isna(x) else f"{x:.1f}"
     )
 
-    if "method" in agg.columns:
+    if "dataset" in agg.columns and "method" in agg.columns:
+        agg = agg.sort_values(["dataset", "method"], kind="stable")
+    elif "method" in agg.columns:
         agg = agg.sort_values("method", kind="stable")
 
     header = [
+        "dataset",
         "method",
         "shots",
         "targets",

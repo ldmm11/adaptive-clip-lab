@@ -22,7 +22,13 @@ from pathlib import Path
 
 # 复用 linear probe 的数据加载、few-shot 采样和评测函数
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from run_linear_probe import CIFAR100Parquet, few_shot_indices, topk_accuracy
+from run_linear_probe import (  # noqa: E402
+    CIFAR100Parquet,
+    few_shot_indices,
+    few_shot_split_indices,
+    get_classes,
+    topk_accuracy,
+)
 
 import numpy as np
 import open_clip
@@ -143,14 +149,15 @@ def build_head(args, model, device):
     if embed_dim is None:
         embed_dim = model.text_projection.shape[1]
 
+    classes = get_classes(args)
     if args.head_init == "random":
-        return nn.Linear(embed_dim, 100).to(device)
+        return nn.Linear(embed_dim, len(classes)).to(device)
 
-    # 用 CLIP 文本塔生成 100 个类原型，初始 logits 等价于 zero-shot
+    # 用 CLIP 文本塔生成类原型，初始 logits 等价于 zero-shot
     tokenizer = open_clip.get_tokenizer(args.model)
     prompts = [
         f"a photo of a {name.replace('_', ' ')}."
-        for name in CIFAR100Parquet.classes
+        for name in classes
     ]
     with torch.no_grad():
         tokens = tokenizer(prompts).to(device)
@@ -192,6 +199,26 @@ def evaluate(model, head, loader, device, limit=0):
     return top1, top5, latency_ms, len(labels)
 
 
+def snapshot(model, head):
+    """只保存可训练参数（LoRA + 头）；CLIP 主干是冻结的，不需要复制。"""
+    lora = {
+        name: p.detach().clone()
+        for name, p in model.named_parameters()
+        if p.requires_grad
+    }
+    head_state = {k: v.detach().clone() for k, v in head.state_dict().items()}
+    return lora, head_state
+
+
+def restore(model, head, snap):
+    lora, head_state = snap
+    with torch.no_grad():
+        for name, p in model.named_parameters():
+            if name in lora:
+                p.copy_(lora[name])
+    head.load_state_dict(head_state)
+
+
 def train_one_seed(args, seed, train_ds, test_ds, device):
     set_seed(seed)
     model, preprocess = build_model(args, device)
@@ -203,7 +230,14 @@ def train_one_seed(args, seed, train_ds, test_ds, device):
     train_labels = torch.tensor(
         train_ds.df["fine_label"].to_numpy(), dtype=torch.long
     )
-    indices = few_shot_indices(train_labels, args.shots, seed)
+    if args.val_shots > 0:
+        # 每类 shots 张训练 + val_shots 张验证，两份不重叠
+        indices, val_indices = few_shot_split_indices(
+            train_labels, args.shots, args.val_shots, seed
+        )
+    else:
+        indices = few_shot_indices(train_labels, args.shots, seed)
+        val_indices = None
     train_subset = Subset(train_ds, indices.tolist())
     train_loader = DataLoader(
         train_subset,
@@ -212,6 +246,16 @@ def train_one_seed(args, seed, train_ds, test_ds, device):
         num_workers=0,
         pin_memory=(device == "cuda"),
     )
+
+    val_loader = None
+    if val_indices is not None and len(val_indices) > 0:
+        val_loader = DataLoader(
+            Subset(train_ds, val_indices.tolist()),
+            batch_size=args.eval_batch_size,
+            shuffle=False,
+            num_workers=0,
+            pin_memory=(device == "cuda"),
+        )
 
     # test 集沿用同一个 preprocess；CIFAR100Parquet 的 transform 可以直接替换
     test_ds.transform = preprocess
@@ -222,6 +266,21 @@ def train_one_seed(args, seed, train_ds, test_ds, device):
         num_workers=0,
         pin_memory=(device == "cuda"),
     )
+
+    # 画曲线用的测试子集：只在训练过程中看趋势，最终精度仍用完整测试集
+    curve_test_loader = test_loader
+    curve_test_limit = args.limit_test
+    if val_loader is not None and args.curve_test_limit > 0:
+        rng = np.random.default_rng(args.curve_test_seed)
+        pool = rng.permutation(len(test_ds))[: args.curve_test_limit]
+        curve_test_loader = DataLoader(
+            Subset(test_ds, np.sort(pool).tolist()),
+            batch_size=args.eval_batch_size,
+            shuffle=False,
+            num_workers=0,
+            pin_memory=(device == "cuda"),
+        )
+        curve_test_limit = 0  # 子集已经在 Subset 里截断，evaluate 不再额外限制
 
     head = build_head(args, model, device)
 
@@ -236,6 +295,7 @@ def train_one_seed(args, seed, train_ds, test_ds, device):
 
     print(
         f"\nseed={seed} n_train={len(indices)} "
+        f"n_val={0 if val_indices is None else len(val_indices)} "
         f"lora_params={sum(p.numel() for p in lora_params)} "
         f"head_params={sum(p.numel() for p in head.parameters())} "
         f"head_trainable={sum(p.numel() for p in head.parameters() if p.requires_grad)}"
@@ -248,6 +308,8 @@ def train_one_seed(args, seed, train_ds, test_ds, device):
         print(f"  init: Top-1={top1_init:.4f} Top-5={top5_init:.4f}")
 
     best_top1, best_top5, best_epoch = -1.0, 0.0, 0
+    best_val_top1, best_val_top5 = -1.0, 0.0
+    best_snapshot = None
     curve_rows = []
     if device == "cuda":
         torch.cuda.reset_peak_memory_stats()
@@ -281,35 +343,69 @@ def train_one_seed(args, seed, train_ds, test_ds, device):
         )
         if args.eval_every and epoch % args.eval_every == 0:
             top1_eval, top5_eval, _, _ = evaluate(
-                model, head, test_loader, device, limit=args.limit_test
+                model, head, curve_test_loader, device, limit=curve_test_limit
             )
-            print(
-                f"    eval @ {epoch}: Top-1={top1_eval:.4f} Top-5={top5_eval:.4f}"
+            if val_loader is not None:
+                val_top1, val_top5, _, _ = evaluate(model, head, val_loader, device)
+            else:
+                val_top1, val_top5 = float("nan"), float("nan")
+            # 有 val 时按 val 选 epoch，避免用测试集调 epoch
+            select_top1 = val_top1 if val_loader is not None else top1_eval
+            msg = (
+                f"    eval @ {epoch}: curve-test Top-1={top1_eval:.4f} "
+                f"Top-5={top5_eval:.4f}"
             )
-            if top1_eval > best_top1:
-                best_top1, best_top5, best_epoch = top1_eval, top5_eval, epoch
+            if val_loader is not None:
+                msg += f" | val Top-1={val_top1:.4f} Top-5={val_top5:.4f}"
+            print(msg)
+            if select_top1 > best_top1:
+                best_epoch = epoch
+                best_val_top1, best_val_top5 = val_top1, val_top5
+                if val_loader is not None:
+                    # 记下最优轮的权重，训练结束后再用完整测试集评一次
+                    best_snapshot = snapshot(model, head)
+                else:
+                    best_top1, best_top5 = top1_eval, top5_eval
             curve_rows.append(
                 {
                     "time": datetime.now().isoformat(timespec="seconds"),
                     "tag": args.tag,
+                    "dataset": getattr(args, "dataset", "cifar100"),
                     "seed": seed,
                     "epoch": epoch,
                     "top1": f"{top1_eval:.4f}",
                     "top5": f"{top5_eval:.4f}",
+                    "test_limit": args.curve_test_limit if val_loader is not None else 0,
+                    "val_top1": "" if val_loader is None else f"{val_top1:.4f}",
+                    "val_top5": "" if val_loader is None else f"{val_top5:.4f}",
                     "train_loss": f"{last_train_loss:.4f}",
                     "train_acc": f"{last_train_acc:.4f}",
                 }
             )
     train_time = time.time() - start_train
 
-    if args.curve_out and curve_rows:
-        append_csv(args.curve_out, curve_rows)
+    curve_out = args.val_curve_out or args.curve_out
+    if curve_out and curve_rows:
+        append_csv(curve_out, curve_rows)
 
-    top1, top5, latency_ms, n_eval = evaluate(
-        model, head, test_loader, device, limit=args.limit_test
-    )
-    if top1 > best_top1:
-        best_top1, best_top5, best_epoch = top1, top5, args.epochs
+    if val_loader is None:
+        # 没有 val：按测试集选 epoch（旧行为）
+        top1, top5, latency_ms, n_eval = evaluate(
+            model, head, test_loader, device, limit=args.limit_test
+        )
+        if top1 > best_top1:
+            best_top1, best_top5, best_epoch = top1, top5, args.epochs
+    else:
+        # 有 val：只评一次完整测试集，用 val 选出的那份权重
+        restore(model, head, best_snapshot)
+        top1, top5, latency_ms, n_eval = evaluate(
+            model, head, test_loader, device, limit=args.limit_test
+        )
+        best_top1, best_top5 = top1, top5
+        print(
+            f"  val-selected epoch={best_epoch} test Top-1={top1:.4f} "
+            f"Top-5={top5:.4f}"
+        )
     peak_mem_mb = (
         torch.cuda.max_memory_allocated() / 1024**2 if device == "cuda" else 0.0
     )
@@ -328,7 +424,7 @@ def train_one_seed(args, seed, train_ds, test_ds, device):
     row = {
         "time": datetime.now().isoformat(timespec="seconds"),
         "model": args.model,
-        "dataset": "cifar100",
+        "dataset": getattr(args, "dataset", "cifar100"),
         "method": args.tag,
         "shots": args.shots,
         "seed": seed,
@@ -358,10 +454,34 @@ def train_one_seed(args, seed, train_ds, test_ds, device):
         "peak_mem_mb": f"{peak_mem_mb:.0f}",
     }
 
+    val_row = None
+    if val_loader is not None:
+        val_row = {
+            "time": datetime.now().isoformat(timespec="seconds"),
+            "model": args.model,
+            "dataset": getattr(args, "dataset", "cifar100"),
+            "method": args.tag,
+            "shots": args.shots,
+            "val_shots": args.val_shots,
+            "seed": seed,
+            "n_train": len(indices),
+            "n_val": len(val_indices),
+            "epochs": args.epochs,
+            "select_metric": "val_top1",
+            "best_epoch": best_epoch,
+            "val_top1": f"{best_val_top1:.4f}",
+            "val_top5": f"{best_val_top5:.4f}",
+            "test_top1_at_best": f"{best_top1:.4f}",
+            "test_top5_at_best": f"{best_top5:.4f}",
+            "final_test_top1": f"{top1:.4f}",
+            "final_test_top5": f"{top5:.4f}",
+            "train_time_s": f"{train_time:.1f}",
+        }
+
     del model, head
     if device == "cuda":
         torch.cuda.empty_cache()
-    return row
+    return row, val_row
 
 
 def parse_args():
@@ -369,10 +489,24 @@ def parse_args():
     parser.add_argument("--model", default="ViT-B-32")
     parser.add_argument("--pretrained", default="weights/open_clip_pytorch_model.bin")
     parser.add_argument("--data-root", default="data/cifar100")
+    parser.add_argument("--dataset", default="cifar100")
+    parser.add_argument("--classes-json", default="")
     parser.add_argument("--shots", type=int, default=16)
+    parser.add_argument(
+        "--val-shots",
+        type=int,
+        default=0,
+        help="每类额外抽 N 张做验证集（与训练集不重叠）；0 表示不划分，按测试集选 epoch",
+    )
     parser.add_argument("--seeds", default="0,1,2")
     parser.add_argument("--epochs", type=int, default=30)
     parser.add_argument("--batch-size", type=int, default=32)
+    parser.add_argument(
+        "--eval-batch-size",
+        type=int,
+        default=128,
+        help="验证集/曲线评测的 batch size（只影响评测速度，最终测试集仍用 --batch-size）",
+    )
     parser.add_argument("--lr", type=float, default=1e-3, help="LoRA 学习率")
     parser.add_argument("--head-lr", type=float, default=1e-2, help="分类头学习率")
     parser.add_argument(
@@ -413,6 +547,25 @@ def parse_args():
     parser.add_argument(
         "--curve-out", default="", help="逐轮 eval 曲线 CSV，配合 --eval-every 使用"
     )
+    parser.add_argument(
+        "--val-out",
+        default="",
+        help="验证集选 epoch 的结果 CSV（每 seed 一行，含 val 与对应 test）",
+    )
+    parser.add_argument(
+        "--val-curve-out",
+        default="",
+        help="逐轮 val/test 曲线 CSV；不传则复用 --curve-out",
+    )
+    parser.add_argument(
+        "--curve-test-limit",
+        type=int,
+        default=0,
+        help="训练过程中画测试曲线只用前 N 张测试图；0 表示全量。最终精度始终用完整测试集",
+    )
+    parser.add_argument(
+        "--curve-test-seed", type=int, default=12345, help="曲线测试子集的采样种子"
+    )
     return parser.parse_args()
 
 
@@ -423,27 +576,29 @@ def main():
     if device == "cuda":
         print(f"GPU: {torch.cuda.get_device_name(0)}")
 
+    if args.val_shots > 0 and args.eval_every == 0:
+        raise SystemExit("--val-shots 需要配合 --eval-every > 0 才能按验证集选 epoch")
+
+    classes = get_classes(args)
     train_ds = CIFAR100Parquet(
-        Path(args.data_root) / "train.parquet", transform=None
+        Path(args.data_root) / "train.parquet", transform=None, classes=classes
     )
     test_ds = CIFAR100Parquet(
-        Path(args.data_root) / "test.parquet", transform=None
+        Path(args.data_root) / "test.parquet", transform=None, classes=classes
     )
 
     seeds = [int(s) for s in args.seeds.split(",") if s.strip()]
-    rows = []
-    for seed in seeds:
-        rows.append(train_one_seed(args, seed, train_ds, test_ds, device))
-
     out_path = Path(args.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    write_header = not out_path.exists()
-    with out_path.open("a", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=list(rows[0]))
-        if write_header:
-            writer.writeheader()
-        writer.writerows(rows)
+    for seed in seeds:
+        # 每跑完一个 seed 就落盘，长任务被中断也不会丢掉前面的结果
+        row, val_row = train_one_seed(args, seed, train_ds, test_ds, device)
+        append_csv(out_path, [row])
+        if val_row is not None and args.val_out:
+            append_csv(args.val_out, [val_row])
     print(f"\nSaved: {out_path}")
+    if args.val_out:
+        print(f"Saved: {args.val_out}")
 
 
 if __name__ == "__main__":

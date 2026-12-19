@@ -1,0 +1,158 @@
+"""Plot epoch curves: validation Top-1 per epoch + test at val-selected epoch.
+
+读两类 CSV：
+- `curve_*.csv`：每个 epoch 的 val / 曲线测试集精度；
+- `validation_*.csv`：按 val 选出的 epoch，以及该轮在完整测试集上的精度。
+
+每个 tag 画一条 val 曲线（mean±std），并在选中的 epoch 处标出完整测试集精度，
+用来检查固定的 5 epochs 是否已经接近最优。
+
+用法：
+    python scripts/plot_curves.py
+"""
+
+import argparse
+from itertools import cycle
+from pathlib import Path
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+
+COLORS = cycle(["#2ca02c", "#d62728", "#1f77b4", "#ff7f0e", "#9467bd", "#8c564b"])
+ZERO_SHOT = {"cifar100": 75.75, "flowers102": 70.40}
+TITLES = {
+    "cifar100": "CIFAR-100 (coarse, 100 classes)",
+    "flowers102": "Flowers102 (fine-grained, 102 classes)",
+}
+
+
+def load_curves(paths):
+    frames = []
+    for path in paths:
+        df = pd.read_csv(path)
+        df["source"] = Path(path).name
+        frames.append(df)
+    df = pd.concat(frames, ignore_index=True, sort=False)
+    for col in ("top1", "top5", "val_top1", "val_top5"):
+        if col in df:
+            df[col] = pd.to_numeric(df[col], errors="coerce") * 100
+        else:
+            df[col] = np.nan
+    return df
+
+
+def load_validation(paths):
+    frames = [pd.read_csv(p) for p in paths]
+    df = pd.concat(frames, ignore_index=True, sort=False)
+    for col in ("val_top1", "test_top1_at_best", "final_test_top1"):
+        df[col] = pd.to_numeric(df[col], errors="coerce") * 100
+    return df
+
+
+def plot_panel(ax, curves, val, dataset):
+    ax.set_title(TITLES.get(dataset, dataset))
+    for tag in sorted(curves["tag"].unique()):
+        sub = curves[curves["tag"] == tag]
+        color = next(COLORS)
+
+        val_curve = sub.groupby("epoch")["val_top1"]
+        mean, std = val_curve.mean(), val_curve.std()
+        ax.plot(mean.index, mean.values, color=color, linewidth=2, label=f"{tag} val")
+        if std.notna().any():
+            ax.fill_between(
+                mean.index, mean - std, mean + std, color=color, alpha=0.15
+            )
+        best_epoch = int(mean.idxmax())
+        ax.axvline(best_epoch, color=color, linestyle=":", linewidth=1.0, alpha=0.8)
+
+        if not val.empty:
+            rows = val[val["method"] == tag]
+            if not rows.empty:
+                ep = float(rows["best_epoch"].mean())
+                test_mean = rows["test_top1_at_best"].mean()
+                test_std = rows["test_top1_at_best"].std()
+                ax.errorbar(
+                    ep, test_mean, yerr=test_std if not np.isnan(test_std) else None,
+                    fmt="o", color=color, markersize=6, capsize=3,
+                )
+                ax.annotate(
+                    f"test @ ep{int(ep)}: {test_mean:.2f}",
+                    (ep, test_mean),
+                    textcoords="offset points",
+                    xytext=(6, -14),
+                    fontsize=8,
+                    color=color,
+                )
+
+    zero = ZERO_SHOT.get(dataset)
+    if zero is not None:
+        ax.axhline(zero, color="black", linestyle="--", linewidth=1.0, alpha=0.6)
+        ax.text(1.0, zero + 0.15, f"zero-shot {zero:.2f}", fontsize=8)
+    ax.set_xlabel("Epoch")
+    ax.set_ylabel("Top-1 accuracy (%)")
+    ax.grid(True, linestyle=":", alpha=0.5)
+    ax.legend(fontsize=8, loc="lower right")
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "curves",
+        nargs="*",
+        default=[
+            "experiments/results/curve_cifar_val.csv",
+            "experiments/results/curve_flowers_val.csv",
+        ],
+        help="逐轮曲线 CSV 列表",
+    )
+    parser.add_argument(
+        "--validation",
+        nargs="*",
+        default=[
+            "experiments/results/validation_cifar.csv",
+            "experiments/results/validation_flowers.csv",
+        ],
+        help="按 val 选 epoch 的结果 CSV 列表",
+    )
+    parser.add_argument("--out-dir", default="reports/figures")
+    parser.add_argument("--name", default="epoch_curves")
+    parser.add_argument(
+        "--tags",
+        default="",
+        help="只画这些 tag（逗号分隔）；为空则画全部。图太挤时用它挑代表配置",
+    )
+    args = parser.parse_args()
+
+    curve_paths = [Path(p) for p in args.curves if Path(p).exists()]
+    if not curve_paths:
+        raise SystemExit("没有找到曲线 CSV，先跑 run_lora.py --val-curve-out ...")
+    curves = load_curves(curve_paths)
+    if args.tags:
+        keep = [t.strip() for t in args.tags.split(",") if t.strip()]
+        curves = curves[curves["tag"].isin(keep)]
+
+    val_paths = [Path(p) for p in args.validation if Path(p).exists()]
+    val = load_validation(val_paths) if val_paths else pd.DataFrame()
+
+    datasets = [d for d in ("cifar100", "flowers102") if d in set(curves["dataset"])]
+    fig, axes = plt.subplots(
+        1, len(datasets), figsize=(6 * len(datasets), 4.6), constrained_layout=True
+    )
+    axes = np.atleast_1d(axes)
+    for ax, dataset in zip(axes, datasets):
+        panel_val = val[val["dataset"] == dataset] if not val.empty else val
+        plot_panel(ax, curves[curves["dataset"] == dataset], panel_val, dataset)
+
+    out_dir = Path(args.out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for suffix in ("png", "pdf"):
+        fig.savefig(out_dir / f"{args.name}.{suffix}", dpi=200, bbox_inches="tight")
+    print(f"Saved: {out_dir / (args.name + '.png')}")
+
+
+if __name__ == "__main__":
+    main()

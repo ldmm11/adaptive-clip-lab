@@ -7,8 +7,8 @@ Usage:
 
 import argparse
 import csv
-import io
 import os
+import sys
 import time
 from datetime import datetime
 from pathlib import Path
@@ -17,51 +17,12 @@ from pathlib import Path
 os.environ.setdefault("HF_ENDPOINT", "https://hf-mirror.com")
 
 import open_clip
-import pandas as pd
 import torch
-from PIL import Image
-from torch.utils.data import DataLoader, Dataset
+from torch.utils.data import DataLoader
 from torchvision.datasets import CIFAR100
 
-
-class CIFAR100Parquet(Dataset):
-    """CIFAR-100 from a local parquet file (fast in China).
-
-    The parquet file has columns: img (dict with bytes/path), fine_label, coarse_label.
-    """
-
-    classes = [
-        "apple", "aquarium_fish", "baby", "bear", "beaver", "bed", "bee",
-        "beetle", "bicycle", "bottle", "bowl", "boy", "bridge", "bus",
-        "butterfly", "camel", "can", "castle", "caterpillar", "cattle",
-        "chair", "chimpanzee", "clock", "cloud", "cockroach", "couch",
-        "crab", "crocodile", "cup", "dinosaur", "dolphin", "elephant",
-        "flatfish", "forest", "fox", "girl", "hamster", "house", "kangaroo",
-        "keyboard", "lamp", "lawn_mower", "leopard", "lion", "lizard",
-        "lobster", "man", "maple_tree", "motorcycle", "mountain", "mouse",
-        "mushroom", "oak_tree", "orange", "orchid", "otter", "palm_tree",
-        "pear", "pickup_truck", "pine_tree", "plain", "plate", "poppy",
-        "porcupine", "possum", "rabbit", "raccoon", "ray", "road", "rocket",
-        "rose", "sea", "seal", "shark", "shrew", "skunk", "skyscraper",
-        "snail", "snake", "spider", "squirrel", "streetcar", "sunflower",
-        "sweet_pepper", "table", "tank", "telephone", "television", "tiger",
-        "tractor", "train", "trout", "tulip", "turtle", "wardrobe", "whale",
-        "willow_tree", "wolf", "woman", "worm",
-    ]
-
-    def __init__(self, path, transform):
-        self.df = pd.read_parquet(path, columns=["img", "fine_label"])
-        self.transform = transform
-
-    def __len__(self):
-        return len(self.df)
-
-    def __getitem__(self, idx):
-        row = self.df.iloc[idx]
-        image = Image.open(io.BytesIO(row["img"]["bytes"])).convert("RGB")
-        if self.transform is not None:
-            image = self.transform(image)
-        return image, int(row["fine_label"])
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from run_linear_probe import CIFAR100Parquet, get_classes  # noqa: E402
 
 
 def parse_args():
@@ -70,8 +31,10 @@ def parse_args():
     parser.add_argument("--pretrained", default="laion2b_s34b_b79k")
     parser.add_argument("--batch-size", type=int, default=64)
     parser.add_argument("--data-root", default="data")
+    parser.add_argument("--dataset", default="cifar100")
+    parser.add_argument("--classes-json", default="")
     parser.add_argument(
-        "--parquet", default="data/cifar100/test.parquet", help="Local CIFAR-100 parquet"
+        "--parquet", default="data/cifar100/test.parquet", help="Local test parquet"
     )
     parser.add_argument("--out", default="experiments/results/zero_shot.csv")
     return parser.parse_args()
@@ -91,13 +54,17 @@ def main():
     model.eval()
 
     if Path(args.parquet).exists():
-        dataset = CIFAR100Parquet(args.parquet, transform=preprocess)
+        dataset = CIFAR100Parquet(
+            args.parquet, transform=preprocess, classes=get_classes(args)
+        )
         print(f"Dataset: local parquet ({len(dataset)} images)")
-    else:
+    elif args.dataset == "cifar100":
         dataset = CIFAR100(
             root=args.data_root, train=False, download=True, transform=preprocess
         )
         print("Dataset: torchvision CIFAR-100 (downloaded)")
+    else:
+        raise FileNotFoundError(f"Missing parquet: {args.parquet}")
     loader = DataLoader(
         dataset,
         batch_size=args.batch_size,
@@ -151,7 +118,7 @@ def main():
         "time": datetime.now().isoformat(timespec="seconds"),
         "model": args.model,
         "pretrained": args.pretrained,
-        "dataset": "cifar100",
+        "dataset": getattr(args, "dataset", "cifar100"),
         "batch_size": args.batch_size,
         "top1": f"{top1:.4f}",
         "top5": f"{top5:.4f}",
