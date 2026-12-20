@@ -50,6 +50,7 @@ python scripts/run_lora.py --shots 16 --epochs 1 --limit-test 500
 python scripts/aggregate_results.py experiments/results --out experiments/results/summary.md
 python scripts/summarize_ci.py   # 5 seeds + 95% CI → ci_summary.md
 python scripts/paired_tests.py   # 同 seed 配对 t + bootstrap CI + Wilcoxon → paired_tests.md
+python scripts/run_ablation_val.py   # CIFAR 消融（插入位置/rank/alpha）× 5 seeds，val 协议，可续跑
 python scripts/plot_pareto.py
 python scripts/plot_pareto_cross_dataset.py
 python scripts/plot_data_efficiency.py
@@ -70,6 +71,7 @@ python scripts/plot_curves.py
 | `run_coop.py` | CoOp prompt 基线（复用特征缓存，只训文本 prompt context） |
 | `run_clip_adapter.py` | CLIP-Adapter 视觉瓶颈残差适配器基线（文本头冻结） |
 | `prepare_flowers102.py` | Flowers102 zip 转 parquet |
+| `run_ablation_val.py` | 批量跑 CIFAR-100 消融（插入位置 / rank / alpha）× 5 seeds，走 val 协议，自动跳过已完成的 `(tag, seed)`，可中断续跑 |
 | `aggregate_results.py` | 汇总多个结果 CSV 为 mean±std 的 Markdown 表，跳过 `limit_test > 0` 行，按 dataset/method/shots/targets/r/head_init/freeze_head/normalize/epochs 分组 |
 | `summarize_ci.py` | 读 `validation_*.csv` + `linear_probe.csv` + `zero_shot.csv`，按 seed 算 mean/std 与 95% CI（t 分布），写 `experiments/results/ci_summary.md` |
 | `paired_tests.py` | 同 seed 两两配对：差值、bootstrap 95% CI、配对 t、Wilcoxon 精确检验；默认只比较共同 seed ≥5，写 `experiments/results/paired_tests.md` |
@@ -83,7 +85,7 @@ python scripts/plot_curves.py
 
 ## 统一实验协议
 
-- CIFAR-100：16 shot/类（1,600 张），seeds 0,1,2，CLIP 官方 224×224 预处理，特征 L2 归一化，batch 32，AdamW wd 1e-4，LoRA r=8 / alpha=16 / targets=`out_proj c_fc c_proj`（884,736 参数，约 0.58%），lr 1e-4，epochs 5，冻结文本原型分类头（scale=100）。
+- CIFAR-100：16 shot/类（1,600 张），CLIP 官方 224×224 预处理，特征 L2 归一化，batch 32，AdamW wd 1e-4，LoRA r=8 / alpha=16 / targets=`out_proj c_fc c_proj`（884,736 参数，约 0.58%），lr 1e-4，冻结文本原型分类头（scale=100）。**旧 5 轮、3 seeds 协议只作 epoch 预算对照**；消融已于 2026-12-20 迁到 val 协议（10 轮 + 16 val/类 + 5 seeds）。
 - Flowers102：训练池 = 官方 train + val，16-shot/类；LoRA 与 CLIP-Adapter 5 epochs，CoOp 20 epochs（Flowers 上 CLIP-Adapter 20ep 是最强非 LoRA 基线）。
 - **不要跨协议比较**（例如随机头 30 epochs 的 49.84% 不能和文本头 5 epochs 的 81.42% 直接比）。
 - 逐轮 test 曲线只用于分析，不用于选模型；正式用 `--val-shots` 验证集选择（`--val-shots` 必须配合 `--eval-every > 0`）。

@@ -14,6 +14,13 @@
 | cifar100 | coop_sgd_50ep | 16 | prompt | - | text_prompt | - | True | 50.0 | 3 | 75.49 ± 0.66 | 94.19 ± 0.36 | 8,192 | 120.1 | coop.csv |
 | cifar100 | linear_probe | 16 | - | - | - | - | yes | - | 5 | 74.77 ± 0.27 | 94.21 ± 0.18 | 51,300 | 0.9 | linear_probe.csv |
 | cifar100 | linear_probe | full | - | - | - | - | yes | - | 1 | 84.57 | 97.58 | 51,300 | 96.6 | linear_probe.csv |
+| cifar100 | lora_abl_a32_val | 16 | out_proj+c_fc+c_proj | 8 | text | True | True | 10.0 | 5 | 81.61 ± 0.18 | 96.64 ± 0.18 | 884,736 | 126.9 | ablation_val.csv |
+| cifar100 | lora_abl_a8_val | 16 | out_proj+c_fc+c_proj | 8 | text | True | True | 10.0 | 5 | 80.96 ± 0.25 | 96.46 ± 0.21 | 884,736 | 123.4 | ablation_val.csv |
+| cifar100 | lora_abl_mlp_val | 16 | c_fc+c_proj | 8 | text | True | True | 10.0 | 5 | 81.10 ± 0.09 | 96.50 ± 0.24 | 737,280 | 221.1 | ablation_val.csv |
+| cifar100 | lora_abl_outproj_val | 16 | out_proj | 8 | text | True | True | 10.0 | 5 | 79.77 ± 0.68 | 96.15 ± 0.20 | 147,456 | 215.3 | ablation_val.csv |
+| cifar100 | lora_abl_r16_val | 16 | out_proj+c_fc+c_proj | 16 | text | True | True | 10.0 | 5 | 81.74 ± 0.22 | 96.62 ± 0.28 | 1,769,472 | 129.1 | ablation_val.csv |
+| cifar100 | lora_abl_r2_val | 16 | out_proj+c_fc+c_proj | 2 | text | True | True | 10.0 | 5 | 80.53 ± 0.45 | 96.37 ± 0.29 | 221,184 | 131.7 | ablation_val.csv |
+| cifar100 | lora_abl_r4_val | 16 | out_proj+c_fc+c_proj | 4 | text | True | True | 10.0 | 5 | 80.84 ± 0.22 | 96.46 ± 0.24 | 442,368 | 139.2 | ablation_val.csv |
 | cifar100 | lora_alpha16 | 16 | out_proj+c_fc+c_proj | 8 | text | True | True | 5.0 | 3 | 81.42 ± 0.23 | 96.68 ± 0.11 | 884,736 | 26.4 | ablation_alpha.csv |
 | cifar100 | lora_alpha32 | 16 | out_proj+c_fc+c_proj | 8 | text | True | True | 5.0 | 3 | 81.53 ± 0.16 | 96.66 ± 0.21 | 884,736 | 201.5 | ablation_alpha.csv |
 | cifar100 | lora_alpha8 | 16 | out_proj+c_fc+c_proj | 8 | text | True | True | 5.0 | 3 | 81.00 ± 0.24 | 96.57 ± 0.05 | 884,736 | 24.6 | ablation_alpha.csv |

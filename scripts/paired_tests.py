@@ -104,9 +104,17 @@ def main():
         help="只比较共同 seed 数不少于该值的配置（主表用 5；含扫描用的 3 seeds 配置）",
     )
     parser.add_argument("--out", default="experiments/results/paired_tests.md")
+    parser.add_argument(
+        "--methods",
+        default="",
+        help="只比较这些 method（逗号分隔）；留空则比较全部",
+    )
     args = parser.parse_args()
 
     df = load_results(args.validation, args.linear)
+    if args.methods:
+        keep = {m.strip() for m in args.methods.split(",") if m.strip()}
+        df = df[df["method"].isin(keep)]
     rng = np.random.default_rng(0)
 
     lines = [

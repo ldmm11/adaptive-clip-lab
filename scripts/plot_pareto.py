@@ -39,28 +39,21 @@ def load_points():
     mean, std, _ = mean_std(lp)
     points["linear probe"] = {"params": 51_300, "top1": mean, "std": std}
 
-    coop = pd.read_csv(RES / "coop.csv")
-    coop = coop[coop["method"] == "coop_ctx16_20ep"]
-    mean, std, _ = mean_std(coop)
-    points["CoOp"] = {"params": 8_192, "top1": mean, "std": std}
+    # 基线也改用 val 协议下的 5 seeds 结果（test_top1_at_best）
+    val = pd.read_csv(RES / "validation_cifar.csv")
+    val = val[val["dataset"] == "cifar100"]
+    val = val.rename(columns={"test_top1_at_best": "top1"})
 
-    adapter = pd.read_csv(RES / "clip_adapter.csv")
-    adapter = adapter[adapter["method"] == "clip_adapter_5ep"]
-    mean, std, _ = mean_std(adapter)
-    points["CLIP-Adapter"] = {"params": 131_712, "top1": mean, "std": std}
-
-    rank = pd.read_csv(RES / "ablation_rank.csv")
-    for tag, label in [
-        ("lora_r2", "LoRA r=2"),
-        ("lora_r4", "LoRA r=4"),
-        ("lora_r8", "LoRA r=8 (main)"),
-        ("lora_r16", "LoRA r=16"),
+    for tag, label, params in [
+        ("coop_cifar_val", "CoOp", 8_192),
+        ("clip_adapter_cifar_val", "CLIP-Adapter", 131_712),
+        ("lora_abl_r2_val", "LoRA r=2", 221_184),
+        ("lora_abl_r4_val", "LoRA r=4", 442_368),
+        ("lora_cifar_textF_val", "LoRA r=8 (main)", 884_736),
+        ("lora_abl_r16_val", "LoRA r=16", 1_769_472),
     ]:
-        sub = rank[rank["method"] == tag]
+        sub = val[val["method"] == tag]
         mean, std, _ = mean_std(sub)
-        params = int(
-            pd.to_numeric(sub["trainable_params"], errors="coerce").dropna().iloc[0]
-        )
         points[label] = {"params": params, "top1": mean, "std": std}
 
     return points
