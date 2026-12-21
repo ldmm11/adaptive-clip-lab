@@ -108,4 +108,6 @@ python scripts/plot_curves.py
 3. 分类头参数量说明：文本头/随机头是 100×512（51,300 参数加 bias），LoRA + 随机头总可训练参数约 936k–937k；引用参数量以 CSV 中 `trainable_params` 为准。
 4. 出图脚本直接读写相对路径（`experiments/results`、`reports/figures`），必须在项目根目录运行。
 5. `reports/figures/` 里的已有图：`data_efficiency.*`、`pareto_params_top1.*`、`pareto_cross_dataset.*`、`epoch_curves.*`；`plot_curves.py` 读 `curve_{cifar,flowers}_val.csv` + `validation_{cifar,flowers}.csv`（缺失的文件自动跳过）。
-6. 当前工作区中有若干尚未提交的新增内容（CoOp/CLIP-Adapter、Flowers102、验证集曲线与图、P1 提纲等），提交前先确认 `git status`。
+6. 提交前先跑 `git status`；每个实验批次跑完应形成一次提交（代码 + 结果 CSV + 图 + 文档同步更新）。
+7. **push 失败先查 hosts**：`C:\Windows\System32\drivers\etc\hosts` 被加速/屏蔽类工具写入过 `127.0.0.1 github.com`、`api.github.com`、`raw.githubusercontent.com` 等条目，会把 GitHub 解析到本机导致 `Failed to connect ... port 443`。排查顺序：`Select-String -Path C:\Windows\System32\drivers\etc\hosts -Pattern github` → `Resolve-DnsName github.com -Type A`（返回 127.0.0.1 即中招）→ 启动对应加速工具，或以管理员权限删掉这些行后 `ipconfig /flushdns`。
+   应急方案（不改 hosts）：本地起一个 CONNECT 代理，把 `127.0.0.1:8443` 转发到 `Resolve-DnsName github.com -Server 223.5.5.5 -DnsOnly` 得到的真实 IP:443，然后 `git -c http.proxy=http://127.0.0.1:8443 -c http.version=HTTP/1.1 push origin main`，推完关掉代理并删除临时脚本。

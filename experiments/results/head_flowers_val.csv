@@ -1,0 +1,6 @@
+time,model,dataset,method,shots,seed,r,alpha,targets,epochs,limit_test,lr,head_lr,head_init,freeze_head,normalize,head_scale,n_train,trainable_params,trainable_ratio,top1,top5,best_top1,best_top5,best_epoch,train_loss,train_acc,train_time_s,latency_ms,peak_mem_mb
+2026-12-21T15:58:27,ViT-B-32,flowers102,lora_flowers_textft1e4_val,16,0,8,16,out_proj+c_fc+c_proj,10,0,0.0001,0.0001,text,False,True,100.0,1632,937062,0.006156,0.9376,0.9914,0.9376,0.9914,10,0.0034,1.0000,255.6,10.49,1305
+2026-12-21T16:03:44,ViT-B-32,flowers102,lora_flowers_textft1e4_val,16,1,8,16,out_proj+c_fc+c_proj,10,0,0.0001,0.0001,text,False,True,100.0,1632,937062,0.006156,0.9385,0.9920,0.9385,0.9920,10,0.0034,1.0000,241.8,10.37,1305
+2026-12-21T16:09:02,ViT-B-32,flowers102,lora_flowers_textft1e4_val,16,2,8,16,out_proj+c_fc+c_proj,10,0,0.0001,0.0001,text,False,True,100.0,1632,937062,0.006156,0.9346,0.9914,0.9346,0.9914,10,0.0035,1.0000,241.5,10.17,1305
+2026-12-21T16:14:23,ViT-B-32,flowers102,lora_flowers_textft1e4_val,16,3,8,16,out_proj+c_fc+c_proj,10,0,0.0001,0.0001,text,False,True,100.0,1632,937062,0.006156,0.9353,0.9915,0.9353,0.9915,10,0.0034,1.0000,238.5,10.03,1305
+2026-12-21T16:19:45,ViT-B-32,flowers102,lora_flowers_textft1e4_val,16,4,8,16,out_proj+c_fc+c_proj,10,0,0.0001,0.0001,text,False,True,100.0,1632,937062,0.006156,0.9351,0.9920,0.9351,0.9920,10,0.0033,1.0000,247.7,10.04,1305

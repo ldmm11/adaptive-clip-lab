@@ -26,6 +26,9 @@
 | cifar100 | lora_alpha8 | 16 | out_proj+c_fc+c_proj | 8 | text | True | True | 5.0 | 3 | 81.00 ± 0.24 | 96.57 ± 0.05 | 884,736 | 24.6 | ablation_alpha.csv |
 | cifar100 | lora_both | 16 | out_proj+c_fc+c_proj | 8 | text | True | True | 5.0 | 3 | 81.42 ± 0.23 | 96.68 ± 0.11 | 884,736 | 24.7 | ablation_placement.csv |
 | cifar100 | lora_cifar_textF_val | 16 | out_proj+c_fc+c_proj | 8 | text | True | True | 10.0 | 5 | 81.30 ± 0.13 | 96.60 ± 0.23 | 884,736 | 252.5 | lora_text_head_val.csv |
+| cifar100 | lora_head_random_val | 16 | out_proj+c_fc+c_proj | 8 | random | False | True | 10.0 | 5 | 79.43 ± 0.23 | 95.79 ± 0.17 | 936,036 | 343.7 | head_val.csv |
+| cifar100 | lora_head_textft1e2_val | 16 | out_proj+c_fc+c_proj | 8 | text | False | True | 10.0 | 5 | 77.57 ± 0.66 | 94.34 ± 0.33 | 936,036 | 214.8 | head_val.csv |
+| cifar100 | lora_head_textft1e4_val | 16 | out_proj+c_fc+c_proj | 8 | text | False | True | 10.0 | 5 | 82.05 ± 0.24 | 96.83 ± 0.26 | 936,036 | 426.5 | head_val.csv |
 | cifar100 | lora_mlp | 16 | c_fc+c_proj | 8 | text | True | True | 5.0 | 3 | 81.05 ± 0.43 | 96.68 ± 0.10 | 737,280 | 22.7 | ablation_placement.csv |
 | cifar100 | lora_out_proj | 16 | out_proj | 8 | text | True | True | 5.0 | 3 | 80.13 ± 0.36 | 96.35 ± 0.06 | 147,456 | 19.0 | ablation_placement.csv |
 | cifar100 | lora_r16 | 16 | out_proj+c_fc+c_proj | 16 | text | True | True | 5.0 | 3 | 81.55 ± 0.25 | 96.75 ± 0.16 | 1,769,472 | 25.4 | ablation_rank.csv |
@@ -58,3 +61,4 @@
 | flowers102 | lora_flowers_text | 16 | out_proj+c_fc+c_proj | 8 | text | True | True | 5.0 | 3 | 84.63 ± 8.70 | 96.19 ± 2.41 | 884,736 | 90.0 | lora_flowers.csv |
 | flowers102 | lora_flowers_textF_val | 16 | out_proj+c_fc+c_proj | 8 | text | True | True | 10.0 | 5 | 91.42 ± 0.33 | 98.57 ± 0.07 | 884,736 | 269.1 | lora_flowers_val.csv |
 | flowers102 | lora_flowers_text_ft1e4 | 16 | out_proj+c_fc+c_proj | 8 | text | False | True | 5.0 | 3 | 89.84 ± 5.98 | 98.19 ± 1.54 | 937,062 | 89.1 | lora_flowers.csv |
+| flowers102 | lora_flowers_textft1e4_val | 16 | out_proj+c_fc+c_proj | 8 | text | False | True | 10.0 | 5 | 93.62 ± 0.17 | 99.17 ± 0.03 | 937,062 | 245.0 | head_flowers_val.csv |
