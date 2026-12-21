@@ -84,8 +84,138 @@ The same recipe is applied to a coarse-grained dataset (CIFAR-100) and a fine-gr
 
 ---
 
+## 4. Experiments
+
+### 4.1 Setup
+
+**Datasets.** We use one coarse-grained and one fine-grained benchmark.
+
+- **CIFAR-100**: 100 classes, 50,000 training and 10,000 test images. The 16-shot training set has 1,600 images; we hold out another 16 images per class (1,600) for validation.
+- **Flowers102**: 102 classes. We take the official train+val split as the training pool (2,040 images, 20 per class) and the official test split (6,149 images) as the test set. The 16-shot training set has 1,632 images; validation uses 4 images per class (408).
+
+**Backbone and preprocessing.** CLIP ViT-B/32 with frozen weights, images resized to 224×224 with the official preprocessing. Image features are L2-normalized before the classifier; the logit scale is fixed at $s=100$.
+
+**Protocol.** 16 shots per class, at most 10 epochs, batch size 32, AdamW with weight decay $10^{-4}$, LoRA learning rate $10^{-4}$, head learning rate $10^{-2}$ (or $10^{-4}$ where stated). The epoch is selected on validation, and the test set is evaluated once with the selected snapshot. All methods and all ablations in this section use this protocol; numbers obtained under the earlier fixed-5-epoch protocol are marked as such and are only used for the data-efficiency study.
+
+**Baselines.**
+
+- *Zero-shot CLIP* with the prompt "a photo of a {class}."
+- *Linear probe* on frozen CLIP features, trained on the same 16-shot split.
+- *CoOp* with 16 context tokens, 20 epochs (CIFAR-100) and 40 epochs (Flowers102), budget selected on validation.
+- *CLIP-Adapter* with a bottleneck of 4 and residual ratio 0.2, 20 epochs (CIFAR-100) and 50 epochs (Flowers102), budget selected on validation.
+
+**Metrics and statistics.** Top-1 and top-5 accuracy, number of trainable parameters, and accuracy as a function of the parameter budget. All results are averaged over 5 seeds (0–4). Because seeds and splits are shared, we compare methods with paired tests over seeds: a paired $t$-test plus a bootstrap 95% CI of the mean difference (20,000 resamples). With 5 seeds the smallest attainable $p$-value of a sign-flip test is 0.0625, so we treat the $t$-test and bootstrap interval as primary evidence.
+
+### 4.2 Main results
+
+Table 1: main results under the unified protocol.
+
+| Method | CIFAR-100 Top-1 | CIFAR-100 Top-5 | Flowers102 Top-1 | Flowers102 Top-5 | Trainable params |
+|---|---:|---:|---:|---:|---:|
+| Zero-shot | 75.75 | 93.78 | 70.40 | 85.51 | 0 |
+| Linear probe | 74.77 ± 0.27 | 94.21 | 92.26 ± 0.11 | 98.13 | 51,300 / 52,326 |
+| CoOp | 76.02 ± 0.80 | 94.44 | 92.79 ± 0.48 | 99.12 | 8,192 |
+| CLIP-Adapter | 78.21 ± 0.27 | 94.97 | 93.79 ± 0.13 | 99.26 | 131,712 |
+| LoRA + text head (frozen) | 81.30 ± 0.13 | 96.60 | 91.42 ± 0.33 | 98.57 | 884,736 |
+| LoRA + text head ($\eta=10^{-4}$) | **82.05 ± 0.24** | **96.83** | 93.62 ± 0.17 | 99.17 | 937,062 |
+| LoRA + linear head (random) | 79.43 ± 0.23 | 95.79 | **96.61 ± 0.19** | **99.65** | 936,036 / 937,062 |
+
+Observations:
+
+1. **The two datasets disagree on the classifier.** On CIFAR-100 the text-initialized head is better than the random head by 1.87 points (81.30 vs 79.43, paired $p=0.0002$); small-step tuning of the prototypes adds another 0.75 (82.05, $p=0.0017$). On Flowers102 the ordering reverses: the random head reaches 96.61, which is 5.19 points above the frozen text head and 2.99 above the tuned text head ($p<0.001$ for both).
+2. **Visual LoRA is the common ingredient.** It beats the strongest baseline on both datasets: +3.09 over CLIP-Adapter on CIFAR-100 with the frozen text head (81.30 vs 78.21, bootstrap CI [+2.94, +3.24]) and +3.84 with the tuned text head; +2.82 on Flowers102 (96.61 vs 93.79, CI [+2.69, +2.94]).
+3. **Linear probe beats zero-shot on Flowers102 but not on CIFAR-100.** 92.26 vs 70.40 on Flowers102, 74.77 vs 75.75 on CIFAR-100. This is the first sign that the value of the language prior is dataset-dependent: on coarse classes the text prototypes already separate the classes well, and 1,600 examples are not enough to learn a better linear boundary; on fine-grained classes the prototypes are close together and a task-specific boundary helps a lot.
+4. **Longer training matters for the baselines too.** Under the earlier fixed budget, CoOp and CLIP-Adapter were 2.18 and 1.11 points lower on Flowers102; the gap between LoRA and the baselines shrinks once the baselines also get validation-selected budgets.
+
+### 4.3 Where to adapt
+
+Table 2: insertion positions (CIFAR-100, 5 seeds, val selected).
+
+| Variant | Trainable params | Top-1 | Δ vs both |
+|---|---:|---:|---:|
+| `out_proj` only | 147,456 | 79.77 ± 0.68 | −1.53 |
+| MLP only (`c_fc`, `c_proj`) | 737,280 | 81.10 ± 0.09 | −0.21 ($p=0.028$) |
+| both | 884,736 | **81.30 ± 0.13** | — |
+
+The MLP projections carry most of the gain: adapting only `c_fc`/`c_proj` recovers 81.10 of 81.30 at 83% of the parameters, while adapting only the attention output projection gives 79.77. The two sets are complementary but not additive in equal parts — the extra 147k parameters of `out_proj` buy 0.21 points, which is statistically detectable but small. For a tight budget, MLP-only is a reasonable compromise.
+
+### 4.4 Capacity: rank and scaling
+
+Table 3a: rank with $\alpha = 2r$ (CIFAR-100, 5 seeds).
+
+| $r$ | $\alpha$ | Trainable params | Top-1 |
+|---:|---:|---:|---:|
+| 2 | 4 | 221,184 | 80.53 ± 0.45 |
+| 4 | 8 | 442,368 | 80.84 ± 0.22 |
+| 8 | 16 | 884,736 | 81.30 ± 0.13 |
+| 16 | 32 | 1,769,472 | **81.74 ± 0.22** |
+
+Table 3b: scaling $\alpha$ at $r=8$.
+
+| $\alpha$ | Trainable params | Top-1 |
+|---:|---:|---:|
+| 8 | 884,736 | 80.96 ± 0.25 |
+| 16 | 884,736 | 81.30 ± 0.13 |
+| 32 | 884,736 | **81.61 ± 0.18** |
+
+Accuracy increases monotonically with rank, but with diminishing returns: doubling $r$ from 8 to 16 costs 884,736 extra parameters and yields +0.44 ($p=0.0013$). The scaling study explains why: at fixed $r=8$, raising $\alpha$ from 16 to 32 gives +0.30 ($p=0.0002$), and $\alpha=32$ with $r=8$ (81.61) is statistically indistinguishable from $r=16, \alpha=32$ (81.74, $p=0.054$). In other words, the apparent benefit of a larger rank is largely the larger update magnitude $\alpha/r$, not the extra subspace. $r=8, \alpha=16$ thus sits at the knee of the curve and is our default; practitioners who can afford twice the parameters should prefer increasing $\alpha$ before increasing $r$.
+
+### 4.5 Which classifier?
+
+Table 4a: CIFAR-100 classifier variants (5 seeds, val selected).
+
+| Head | Trainable params | Top-1 | Δ vs frozen text |
+|---|---:|---:|---:|
+| text, frozen | 0 | 81.30 ± 0.13 | — |
+| text, $\eta=10^{-4}$ | 51,300 | **82.05 ± 0.24** | +0.75 ($p=0.0017$) |
+| text, $\eta=10^{-2}$ | 51,300 | 77.57 ± 0.66 | −3.73 ($p=0.0004$) |
+| random linear | 51,300 | 79.43 ± 0.23 | −1.87 ($p=0.0002$) |
+
+Table 4b: Flowers102 classifier variants (5 seeds, val selected).
+
+| Head | Trainable params | Top-1 | Δ vs random |
+|---|---:|---:|---:|
+| random linear | 51,300 | **96.61 ± 0.19** | — |
+| text, $\eta=10^{-4}$ | 51,300 | 93.62 ± 0.17 | −2.99 ($p<0.001$) |
+| text, frozen | 0 | 91.42 ± 0.33 | −5.19 ($p<0.001$) |
+
+Three findings.
+
+**The language prior is worth +1.87 on CIFAR-100, at zero parameter cost.** Freezing the text head already beats the random head; the gap is stable across seeds (79.19–79.81 vs 81.14–81.43).
+
+**"Frozen" is not the whole story on CIFAR-100.** Tuning the prototypes with $\eta=10^{-4}$ improves all five seeds (+0.75, $p=0.0017$), so the best CIFAR-100 configuration is neither fully frozen nor fully trained. The learning rate is a switch rather than a knob: at $\eta=10^{-2}$ the head degrades to 77.57, below the random head, because the prototypes are pulled away from the zero-shot solution faster than the LoRA features can follow.
+
+**On Flowers102 the text head is not unstable, it is limited.** The two text-head variants are tightly concentrated (91.42 ± 0.33 and 93.62 ± 0.17), and in the validation curves the gap to the random head is present from the early epochs rather than appearing only at convergence. Tuning the prototypes recovers 2.20 points but still lands 2.99 points below the random head and only ties CLIP-Adapter (93.79 vs 93.62, $p=0.082$). The bottleneck is therefore the capacity/separability of the text prototypes for fine-grained classes, not training instability.
+
+### 4.6 Data efficiency and parameter budget
+
+Figure 2 (data efficiency, CIFAR-100, 5-epoch protocol) reports top-1 as a function of shots: 1 → 77.16, 2 → 77.15, 4 → 78.36, 8 → 80.01, 16 → 81.42. Even 1 shot is 1.41 points above zero-shot (75.75), and the gain keeps growing with shots; the curve shows no saturation at 16, which is consistent with the finding that longer training also helps.
+
+Figure 3 (parameter–accuracy Pareto) places all methods from both datasets on the same axes. On CIFAR-100, zero-shot (0 params, 75.75) dominates the 16-shot linear probe (51,300, 74.77); CoOp (8,192, 76.02) and CLIP-Adapter (131,712, 78.21) improve the frontier, and LoRA configurations extend it up to 1.77M parameters. On Flowers102 the frontier is completely different: the linear probe (51,300, 92.26) is already far above zero-shot, and LoRA with a random head (936k, 96.61) is the best point, with the text-head variants below the adapter and CoOp points at similar budgets. Parameter efficiency alone therefore does not identify a winning method; the classifier head does.
+
+### 4.7 When does the language prior help?
+
+Combining Tables 1, 4a and 4b, the benefit of a language-initialized classifier is not a property of CLIP but of the task:
+
+1. **Prototype separability.** Coarse class names ("apple", "dog") map to well-separated text embeddings; 16 examples per class cannot improve on that boundary, so keeping the prototypes is optimal. Fine-grained names ("pink primrose", "wild pansy") are close in text space, and a task-specific linear boundary can separate the visual features better than the prototypes can.
+2. **Capacity of the decision rule.** The random head has 51,300 free parameters and can rotate the decision boundaries to fit the adapted features; the frozen text head has zero. On Flowers102 tuning the prototypes adds capacity but only reaches the adapter baseline, which suggests that the limitation is the prototype representation itself, not merely its frozen state.
+3. **Interaction with visual adaptation.** On CIFAR-100 the text head and LoRA are complementary: the LoRA features move towards the prototypes, and the prototypes stay a stable anchor. On Flowers102 the same mechanism is too weak — the features must move far to separate the classes, and pulling them towards fixed prototypes is the wrong inductive bias.
+
+We state these as hypotheses supported by two datasets; §4.8 lists the additional datasets needed to test them.
+
+### 4.8 Limitations
+
+- **Two datasets.** CIFAR-100 is coarse and Flowers102 is fine-grained, but both are small-image classification benchmarks; DTD and Stanford Cars are needed to check whether granularity, not dataset identity, is the causal factor.
+- **One backbone.** All results use ViT-B/32; larger backbones have stronger text priors and may shift the crossover point.
+- **Five seeds.** With $n=5$, non-parametric tests cannot reach $p<0.05$; we rely on paired $t$-tests and bootstrap intervals. Ten seeds would be needed for a fully non-parametric claim.
+- **Fixed epoch budget.** The 10-epoch budget is selected on validation for every method, but the search is coarse (10 for LoRA, 20/50 for the baselines); a finer sweep could change the ranking by a few tenths.
+- **No full fine-tuning and no retrieval.** End-to-end fine-tuning and cross-modal retrieval are out of scope here.
+
+---
+
 ## 待办（写作层面）
 
 - Fig. 1 已完成（`reports/figures/fig1_method.png` / `.pdf`，脚本 `scripts/plot_fig1.py`），正文在 §3.2 引用。
-- §3.4 的“baselines 的预算也用 val 选”需要在 §4 给出对应数字（CoOp 20/40ep、Adapter 20/50ep）。
+- Fig. 2 / Fig. 3 目前引用的是旧协议（5 轮）数据，若重跑 data-efficiency 需同步 §4.6。
+- §3.4 的“baselines 的预算也用 val 选”已在 §4.1 给出对应数字（CoOp 20/40ep、Adapter 20/50ep）；数字来自 5 seeds 的选定预算，备选预算只有 3 seeds。
 - 若补 text-tower LoRA 消融，§3.2 的“不适配文本塔”需要改成“默认不适配，附录给出对照”。
