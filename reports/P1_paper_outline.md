@@ -263,7 +263,7 @@
 
 #### 4.6 Data efficiency and Pareto
 
-- 图 2：CIFAR-100 shots 1/2/4/8/16 → 77.16/77.15/78.36/80.01/81.42；zero-shot 75.75 虚线。
+- 图 2：CIFAR-100 shots 1/2/4/8/16 → 76.91/77.83/78.60/79.75/81.30（val 协议，5 seeds，误差 ±0.36～±0.57）；zero-shot 75.75 虚线；1-shot 已比 zero-shot 高 1.16。
 - 图 3：CIFAR-100 参数–精度 Pareto（5 seeds，val 选轮）；CoOp 8K/76.02，CLIP-Adapter 132K/78.21，LoRA r2 221K/80.53，r4 442K/80.84，r8 885K/81.30，r16 1.77M/81.74。
 - 文字：1-shot 就有 +1.41；LoRA 在前沿上；linear probe 被 zero-shot 支配。
 - Flowers102 的 Pareto 待补；至少画出 zero-shot、linear、CoOp、CLIP-Adapter、LoRA 随机头、LoRA 文本头。
@@ -368,7 +368,7 @@ Fig. 1 建议画法：
 补充：
 - ★ = 2026-12-17 validation split 协议（10 epochs + val 选轮 + 完整测试集复评），正文优先用这组。
 - CIFAR 全量 linear probe：84.57 / 97.58（参考上限）。
-- CIFAR 1/2/4/8/16-shot：77.16/77.15/78.36/80.01/81.42（5ep 协议）。
+- CIFAR 1/2/4/8/16-shot：76.91/77.83/78.60/79.75/81.30（val 协议，5 seeds）。
 - CIFAR 随机头 30ep：49.84（旧结果，说明过拟合；正文用 10ep 的 79.43 做公平对比）。
 - Flowers 5ep 旧值（作 epoch 预算对比用）：随机头 95.80 ± 0.43、文本头冻结 84.63 ± 8.71。
 
@@ -384,7 +384,7 @@ Fig. 1 建议画法：
 3. **Validation split 与 epoch 曲线（已完成，2026-12-17）**：每类额外留 val，按 val 选 epoch，完整测试集复评；CIFAR 81.30 ± 0.13、Flowers 随机头 96.61 ± 0.19、Flowers 文本头 91.42 ± 0.33；图见 `epoch_curves.png`。
    - 结论：5 epochs 对 CIFAR 足够，对 Flowers 欠拟合；文本头的“方差极大/崩溃”作废。
 3b. **CoOp / CLIP-Adapter 补 val 协议（已完成 2026-12-18）**：两脚本已支持 `--val-shots`/`--eval-every`/`--val-out`/`--curve-out`；预算按 val 选：CIFAR CoOp 76.02（20ep）、Adapter 78.21（20ep）；Flowers CoOp 92.79（40ep）、Adapter 93.79（50ep）。
-3c. **Data efficiency 迁到 val 协议（进行中 2026-12-22）**：`scripts/run_shots_val.py` 对 shots∈{1,2,4,8,16} × 5 seeds 跑 10ep + val 选轮，输出 `shots_val.csv` / `validation_shots.csv` / `curve_shots_val.csv`；跑完后 Fig. 2 与 §4.6 一起更新。
+3c. **Data efficiency 迁到 val 协议（已完成 2026-12-22）**：`scripts/run_shots_val.py` 对 shots∈{1,2,4,8,16} × 5 seeds 跑 10ep + val 选轮，输出 `shots_val.csv` / `validation_shots.csv` / `curve_shots_val.csv`；Fig. 2 与 §4.6 已同步，16-shot 复现主表 81.30 ± 0.13，25 个 run 全部选到第 10 轮。
 
 ### P1：增强可信度
 

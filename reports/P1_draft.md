@@ -142,7 +142,7 @@ The same recipe is applied to a coarse-grained dataset (CIFAR-100) and a fine-gr
 
 **Backbone and preprocessing.** CLIP ViT-B/32 with frozen weights, images resized to 224×224 with the official preprocessing. Image features are L2-normalized before the classifier; the logit scale is fixed at $s=100$.
 
-**Protocol.** 16 shots per class, at most 10 epochs, batch size 32, AdamW with weight decay $10^{-4}$, LoRA learning rate $10^{-4}$, head learning rate $10^{-2}$ (or $10^{-4}$ where stated). The epoch is selected on validation, and the test set is evaluated once with the selected snapshot. All methods and all ablations in this section use this protocol; numbers obtained under the earlier fixed-5-epoch protocol are marked as such and are only used for the data-efficiency study.
+**Protocol.** 16 shots per class, at most 10 epochs, batch size 32, AdamW with weight decay $10^{-4}$, LoRA learning rate $10^{-4}$, head learning rate $10^{-2}$ (or $10^{-4}$ where stated). The epoch is selected on validation, and the test set is evaluated once with the selected snapshot. All methods, all ablations and the data-efficiency sweep of §4.6 use this protocol; no number reported in this section comes from a different budget or from test-set model selection.
 
 **Baselines.**
 
@@ -236,7 +236,7 @@ Three findings.
 
 ### 4.6 Data efficiency and parameter budget
 
-Figure 2 (data efficiency, CIFAR-100, 5-epoch protocol) reports top-1 as a function of shots: 1 → 77.16, 2 → 77.15, 4 → 78.36, 8 → 80.01, 16 → 81.42. Even 1 shot is 1.41 points above zero-shot (75.75), and the gain keeps growing with shots; the curve shows no saturation at 16, which is consistent with the finding that longer training also helps.
+Figure 2 (data efficiency, CIFAR-100) reports top-1 as a function of shots per class under the same protocol as Table 1: 1 → 76.91 ± 0.55, 2 → 77.83 ± 0.57, 4 → 78.60 ± 0.51, 8 → 79.75 ± 0.36, 16 → 81.30 ± 0.13. A single shot already exceeds zero-shot (75.75) by 1.16 points, each doubling of the shot budget buys between 0.8 and 1.6 points, and the curve is still rising at 16 shots, so the 16-shot operating point of the previous sections is not a saturation point. The validation-selected epoch was the last one (10) in all 25 runs, so within this budget the model does not overfit even at 16 shots. The span between 1 and 16 shots (+4.39) is larger than the span between the worst and the best classifier on CIFAR-100 (+2.62 from the random head to the tuned text head), which is why we fix the shot budget everywhere else and vary only the classifier.
 
 Figure 3 (parameter–accuracy Pareto) places all methods from both datasets on the same axes. On CIFAR-100, zero-shot (0 params, 75.75) dominates the 16-shot linear probe (51,300, 74.77); CoOp (8,192, 76.02) and CLIP-Adapter (131,712, 78.21) improve the frontier, and LoRA configurations extend it up to 1.77M parameters. On Flowers102 the frontier is completely different: the linear probe (51,300, 92.26) is already far above zero-shot, and LoRA with a random head (936k, 96.61) is the best point, with the text-head variants below the adapter and CoOp points at similar budgets. Parameter efficiency alone therefore does not identify a winning method; the classifier head does.
 
@@ -298,7 +298,7 @@ We asked when a language-initialized classifier helps in few-shot CLIP adaptatio
 ## 待办（写作层面）
 
 - Fig. 1 已完成（`reports/figures/fig1_method.png` / `.pdf`，脚本 `scripts/plot_fig1.py`），正文在 §3.2 引用。
-- Fig. 2 / Fig. 3 目前引用的是旧协议（5 轮）数据，若重跑 data-efficiency 需同步 §4.6。
+- Fig. 2 已在 2026-12-22 用 val 协议重跑（`shots_val.csv`），§4.6 已同步，旧 5 轮数字不再引用；Fig. 3 的参数/准确率点本就用 5 seeds + val 协议，若加“文本头 1e-4（82.05）”点需同时改 `plot_pareto_cross_dataset.py`。
 - §3.4 的“baselines 的预算也用 val 选”已在 §4.1 给出对应数字（CoOp 20/40ep、Adapter 20/50ep）；数字来自 5 seeds 的选定预算，备选预算只有 3 seeds。
 - 若补 text-tower LoRA 消融，§3.2 的“不适配文本塔”需要改成“默认不适配，附录给出对照”。
 - 参考文献目前是手写条目（`## References`），投稿前需换成 BibTeX（`refs.bib`）并核对卷期页码。

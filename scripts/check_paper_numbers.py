@@ -96,6 +96,11 @@ def build_expectations():
     ]:
         exp.append((f"{label} Top-1", mean_pct(abl, method, "top1"), (2,)))
 
+    shots = load("shots_val.csv")
+    shots["shots"] = pd.to_numeric(shots["shots"], errors="coerce")
+    for k in (1, 2, 4, 8, 16):
+        exp.append((f"{k}-shot Top-1", shots.loc[shots.shots == k, "top1"].mean() * PCT, (2,)))
+
     return exp
 
 
@@ -114,6 +119,9 @@ def build_deltas(values):
         ("LoRA − CoOp（Flowers）", v["LoRA 随机头 Flowers Top-1"] - v["CoOp Flowers Top-1"], (2,)),
         ("zero-shot − 线性头（CIFAR）", v["zero-shot CIFAR Top-1"] - v["linear probe CIFAR Top-1"], (2, 1)),
         ("线性头 − zero-shot（Flowers）", v["linear probe Flowers Top-1"] - v["zero-shot Flowers Top-1"], (2, 1)),
+        ("1-shot − zero-shot（CIFAR）", v["1-shot Top-1"] - v["zero-shot CIFAR Top-1"], (2,)),
+        ("16-shot − 1-shot（CIFAR）", v["16-shot Top-1"] - v["1-shot Top-1"], (2,)),
+        ("最好头 − 最差头（CIFAR）", v["文本头 1e-4 CIFAR Top-1"] - v["随机头 CIFAR Top-1"], (2,)),
     ]
 
 
