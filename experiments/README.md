@@ -576,7 +576,7 @@ python scripts/plot_data_efficiency.py   # 重新生成 reports/figures/data_eff
 
 ```powershell
 .\.venv\Scripts\python.exe scripts\error_anatomy.py
-# 输出：experiments/results/error_anatomy.csv、error_anatomy_summary.md、reports/figures/error_anatomy.png/pdf
+# 输出：experiments/results/error_anatomy.csv、error_anatomy_summary.csv/.md、reports/figures/error_anatomy.png/pdf
 ```
 
 | 数据集 | 平均 zero-shot | 平均 NCM | 平均 Δ | ρ(Δ, 文本最近邻相似度) | 高歧义 11 类 Δ | 其余 Δ |

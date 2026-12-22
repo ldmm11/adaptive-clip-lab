@@ -108,6 +108,14 @@ def build_expectations():
         exp.append((f"text NN sim {label}", float(row.text_nn_sim), (3,)))
         exp.append((f"image NN sim {label}", float(row.image_nn_sim), (3,)))
 
+    anatomy = load("error_anatomy_summary.csv")
+    for dataset, label in [("cifar100", "CIFAR"), ("flowers102", "Flowers")]:
+        row = anatomy[anatomy.dataset == dataset].iloc[0]
+        exp.append((f"逐类 Spearman rho {label}", float(row.spearman_rho), (3,)))
+        exp.append((f"逐类 Spearman p {label}", float(row.spearman_p), (2,)))
+        exp.append((f"高歧义类 Δ {label}", abs(float(row.mean_delta_high)), (2,)))
+        exp.append((f"其余类 Δ {label}", abs(float(row.mean_delta_rest)), (2,)))
+
     return exp
 
 

@@ -331,7 +331,8 @@
 | Fig. 1 | 方法图：冻结 CLIP + 视觉 LoRA + 两种分类器（A 冻结文本头 / B 随机头） | 需要画 |
 | Fig. 2 | Data efficiency：shots vs Top-1 | `reports/figures/data_efficiency.png` |
 | Fig. 3 | Pareto：CIFAR-100 + Flowers102 双面板 | `reports/figures/pareto_cross_dataset.png` |
-| Fig. 4 | Epoch 曲线：val 选轮 + 完整测试集点 | `reports/figures/epoch_curves.png` |
+| Fig. 4 | 逐类误差解剖：Δ(NCM − zero-shot) vs 类名最近邻相似度（两面板） | `reports/figures/error_anatomy.png` |
+| Fig. 5（可选） | Epoch 曲线：val 选轮 + 完整测试集点 | `reports/figures/epoch_curves.png` |
 | Table 1a/1b | CIFAR-100 / Flowers102 主结果 | 本文 §4.2 |
 | Table 2 | 插入位置 | 本文 §4.3 |
 | Table 3 | rank/alpha | 本文 §4.4 |

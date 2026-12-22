@@ -120,8 +120,8 @@ def main():
                 "mean_zs_acc": round(zs_acc.mean().item() * 100, 2),
                 "mean_ncm_acc": round(ncm_acc.mean().item() * 100, 2),
                 "mean_delta": round(delta.mean().item() * 100, 2),
-                "spearman_rho": round(float(rho), 4),
-                "spearman_p": round(float(p_val), 4),
+                "spearman_rho": round(float(rho), 3),
+                "spearman_p": round(float(p_val), 2),
                 "ambiguity_threshold": round(thresh, 4),
                 "n_high_ambiguity": int(high.sum().item()),
                 "mean_delta_high": round(delta[high].mean().item() * 100, 2),
@@ -179,6 +179,13 @@ def main():
         )
     summary_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"Saved: {summary_path}")
+
+    summary_csv = ROOT / "experiments/results/error_anatomy_summary.csv"
+    with summary_csv.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=list(summary[0]))
+        writer.writeheader()
+        writer.writerows(summary)
+    print(f"Saved: {summary_csv}")
 
     fig, axes = plt.subplots(1, 2, figsize=(10.5, 4.0), sharey=True)
     for ax, (dataset, data) in zip(axes, scatter.items()):
