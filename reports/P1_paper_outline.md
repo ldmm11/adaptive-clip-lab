@@ -1,14 +1,15 @@
 ﻿# P1 论文提纲：When Does the Language Prior Help?
 
-> 版本：2026-12-17（validation split 修正版）  
+> 版本：2026-12-22（正文初稿完成版）  
 > 目标：ICIC / PRCV / CVPR-ICCV Workshop（8 页左右，以官网 deadline 为准）  
-> 定位：**empirical study + diagnostic**，不宣称普遍最优，不宣称“首次”。
+> 定位：**empirical study + diagnostic**，不宣称普遍最优，不宣称“首次”。  
+> **数值口径**：以 `reports/P1_draft.md` 与 `python scripts/check_paper_numbers.py` 为准。本文件里带日期的历史小节保留了当时的旧数字（74.66 / 92.32 / ±0.29 / CoOp 90.70 / Adapter 92.77），只作过程记录，不要引用。
 
 ---
 
 ## 0. 一句话故事
 
-16-shot 下，CIFAR-100 线性头（74.66%）低于零样本（75.75%），文本原型头 + 视觉 LoRA 最强（冻结 81.30%，1e-4 微调 82.05%，val 选轮 / 10 轮）；Flowers102 反转，线性头（92.32%）远高于零样本（70.40%），随机头 + 视觉 LoRA 最强（96.61%），文本原型头只有 91.42%（1e-4 微调 93.62%）。视觉 LoRA 是共同成分，分类器必须匹配数据粒度。
+16-shot 下，CIFAR-100 线性头（74.77%）低于零样本（75.75%），文本原型头 + 视觉 LoRA 最强（冻结 81.30%，1e-4 微调 82.05%，val 选轮 / 10 轮）；Flowers102 反转，线性头（92.26%）远高于零样本（70.40%），随机头 + 视觉 LoRA 最强（96.61%），文本原型头只有 91.42%（1e-4 微调 93.62%）。视觉 LoRA 是共同成分，分类器必须匹配数据粒度。
 
 > 数字纪律（2026-12-17）：LoRA 的正式数字一律用 **10 epochs + 验证集选轮 + 完整测试集复评** 的版本（`validation_cifar.csv` / `validation_flowers.csv`）；旧的 5 轮数字只作为「epoch 预算敏感性」的对照。Flowers 冻结文本头从 84.63 ± 8.71 修正为 91.42 ± 0.29，原先「崩溃」的说法作废。
 
@@ -40,7 +41,7 @@
 
 1. **Cross-dataset observation**：CIFAR-100 上线性头 < 零样本，Flowers102 上线性头 >> 零样本；语言初始化头的收益是数据集相关的，不能当成普遍规律。
 2. **Visual adaptation**：视觉 LoRA 在两个数据集上都有效；真正的共同成分是“适配视觉表示”，而不是“冻结文本头”。
-3. **Classifier choice**：粗粒度 CIFAR-100 用文本原型头最好（冻结 81.30，1e-4 微调 82.05），细粒度 Flowers102 用随机头最好（96.61）；冻结文本头在 Flowers102 上稳定低 5.19（91.42 ± 0.29），说明分类器要匹配数据粒度。
+3. **Classifier choice**：粗粒度 CIFAR-100 用文本原型头最好（冻结 81.30，1e-4 微调 82.05），细粒度 Flowers102 用随机头最好（96.61）；冻结文本头在 Flowers102 上稳定低 5.19（91.42 ± 0.33），说明分类器要匹配数据粒度。
 4. **Diagnostics**：插入位置、rank、alpha、shots、Pareto、data efficiency、**epoch 预算与验证集选轮**；给出“什么时候语言先验有用”的实证边界和可检验假设（文本原型可分性/类名歧义）。
 
 ---
@@ -50,7 +51,7 @@
 ### 4.1 Introduction（5 段）
 
 1. **背景**：CLIP 的零样本分类器由类名文本构成；下游少样本常用线性头或 PEFT。
-2. **两个冲突现象**：CIFAR-100 16-shot 线性头 74.66% < zero-shot 75.75%；Flowers102 线性头 92.32% >> zero-shot 70.40%。说明“线性头是否弱于零样本”不是普遍规律。
+2. **两个冲突现象**：CIFAR-100 16-shot 线性头 74.77% < zero-shot 75.75%；Flowers102 线性头 92.26% >> zero-shot 70.40%。说明“线性头是否弱于零样本”不是普遍规律。
 3. **研究问题**：语言初始化头什么时候有用？分类器和视觉适配应该如何选择？我们固定视觉 LoRA，比较冻结文本头、可训练文本头、随机头，跨粗/细粒度数据集。
 4. **方法**：视觉 LoRA；CIFAR 用文本原型头（冻结 81.30%，1e-4 微调 82.05%），Flowers 用随机头（96.61%）；冻结文本头在 Flowers 上稳定落后 5.19 点（91.42%）。
 5. **贡献**：cross-dataset observation、visual adaptation、classifier choice、diagnostics。
@@ -112,7 +113,7 @@
 - 数据集：CIFAR-100（100 类，50k 训练/10k 测试；16-shot=1,600）；Flowers102（102 类，训练池=train+val 2,040，测试=6,149；16-shot=1,632）。
 - Backbone：CLIP ViT-B/32，冻结；图像 224×224。
 - 训练：AdamW，lr 1e-4，batch 32，10 epochs；**5 seeds（0–4）**，报告 95% CI（t 分布，df=4，t=2.776）。
-- **验证集协议**：LoRA 每类额外留 16 张（CIFAR）或 4 张（Flowers）做 val，与训练集不重叠；按 val Top-1 选 epoch，再用完整测试集复评该轮权重（每个 seed 一次完整测试集评测）。CoOp / CLIP-Adapter / linear probe 仍是历史数字（按测试集挑 epoch），论文里作为 limitations 说明。
+- **验证集协议**：LoRA 每类额外留 16 张（CIFAR）或 4 张（Flowers）做 val，与训练集不重叠；按 val Top-1 选 epoch，再用完整测试集复评该轮权重（每个 seed 一次完整测试集评测）。CoOp / CLIP-Adapter 已于 2026-12-18 迁到同一 val 协议（预算也用 val 选），linear probe 无 epoch 概念；所有方法共用同一套 seed 与划分，Limitations 不再需要为此道歉。
 - 指标：Top-1/Top-5；可训练参数；训练时间。
 - 分类器：冻结文本头、可训练文本头（1e-4/1e-2）、随机线性头。
 - 基线：zero-shot、16-shot linear probe、CoOp（16 ctx，20ep）、CLIP-Adapter（bottleneck 4，α=0.2，5/20ep）。
@@ -146,7 +147,7 @@
 文字要点：
 - 两个数据集方向相反：CIFAR 线性头 74.77 < 零样本 75.75；Flowers 线性头 92.26 >> 零样本 70.40。
 - 视觉 LoRA 在 CIFAR-100（82.05，文本头 1e-4）和 Flowers102（96.61，随机头）上都最强，但最佳分类器不同。
-- 关键反差：Flowers102 上 LoRA + 冻结文本头 91.42 **低于** CoOp 92.79、CLIP-Adapter 93.79、linear probe 92.32——语言先验在细粒度上不只是“收益小”，而是会拖后腿。
+- 关键反差：Flowers102 上 LoRA + 冻结文本头 91.42 **低于** CoOp 92.79、CLIP-Adapter 93.79、linear probe 92.26——语言先验在细粒度上不只是“收益小”，而是会拖后腿。
 - 因此论文的主张不是“LoRA 更好”，而是“视觉适配 + 匹配任务粒度的分类器”才好。
 - 全量 linear probe 84.57% 仅作 CIFAR 参考上限，不与 16-shot 方法直接比较。
 - 口径说明：★ 是严格协议（val 选轮 + 10ep）；消融表（表 2/3/4a）仍是 5ep 协议，与表 1 的 5ep 行可比。两套协议下方法排序一致（CIFAR 文本头 > 随机头；Flowers 随机头 > 文本头），但论文最终版应把消融也迁到 val 协议（P0 待办）。
@@ -377,12 +378,13 @@ Fig. 1 建议画法：
 
 ### P0：不做会被审稿人问
 
-1. **Flowers102 跨数据（已完成）**：zero-shot 70.40、linear 92.32、CoOp 90.70、CLIP-Adapter 92.77、LoRA 随机头 96.61（10ep，val）、LoRA 文本头冻结 91.42（10ep，val）。
+1. **Flowers102 跨数据（已完成）**：zero-shot 70.40、linear 92.26、CoOp 92.79、CLIP-Adapter 93.79、LoRA 随机头 96.61（10ep，val）、LoRA 文本头冻结 91.42（10ep，val）。
    - 结果：CIFAR 的“线性头低于零样本”在 Flowers 反转；冻结文本头稳定低 5.19；随机头最好。
 2. **文本头可训练（两个数据集都已完成，2026-12-21）**：CIFAR 1e-4 82.05 ± 0.24（比冻结 +0.75，p=0.0017）、1e-2 77.57 ± 0.66；Flowers 1e-4 93.62 ± 0.17（比冻结 +2.20，仍比随机头低 2.99，与 Adapter 93.79 打平）。
-3. **Validation split 与 epoch 曲线（已完成，2026-12-17）**：每类额外留 val，按 val 选 epoch，完整测试集复评；CIFAR 81.30 ± 0.15、Flowers 随机头 96.61 ± 0.25、Flowers 文本头 91.42 ± 0.29；图见 `epoch_curves.png`。
+3. **Validation split 与 epoch 曲线（已完成，2026-12-17）**：每类额外留 val，按 val 选 epoch，完整测试集复评；CIFAR 81.30 ± 0.13、Flowers 随机头 96.61 ± 0.19、Flowers 文本头 91.42 ± 0.33；图见 `epoch_curves.png`。
    - 结论：5 epochs 对 CIFAR 足够，对 Flowers 欠拟合；文本头的“方差极大/崩溃”作废。
 3b. **CoOp / CLIP-Adapter 补 val 协议（已完成 2026-12-18）**：两脚本已支持 `--val-shots`/`--eval-every`/`--val-out`/`--curve-out`；预算按 val 选：CIFAR CoOp 76.02（20ep）、Adapter 78.21（20ep）；Flowers CoOp 92.79（40ep）、Adapter 93.79（50ep）。
+3c. **Data efficiency 迁到 val 协议（进行中 2026-12-22）**：`scripts/run_shots_val.py` 对 shots∈{1,2,4,8,16} × 5 seeds 跑 10ep + val 选轮，输出 `shots_val.csv` / `validation_shots.csv` / `curve_shots_val.csv`；跑完后 Fig. 2 与 §4.6 一起更新。
 
 ### P1：增强可信度
 
