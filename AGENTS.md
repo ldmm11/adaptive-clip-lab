@@ -6,10 +6,10 @@
 
 **研究主题**：《面向多模态智能体的自适应表示与高效检索方法研究》
 
-- **P1（当前主线）**：任务条件化的 CLIP 参数高效适配——16-shot 少样本下视觉 LoRA 与分类头选择（冻结文本头 / 可训练文本头 / 随机线性头），跨 CIFAR-100（粗粒度）与 Flowers102（细粒度）的实证研究。
+- **P1（当前主线）**：任务条件化的 CLIP 参数高效适配——16-shot 少样本下视觉 LoRA 与分类头选择（冻结文本头 / 可训练文本头 / 随机线性头），跨 CIFAR-100（粗粒度）、Flowers102（细粒度）与 DTD（纹理，47 类）三个数据集的实证研究。
 - **P2（尚未开始）**：成本感知的跨模态检索自适应重排，使用 CLIP 图文向量召回 + BLIP 重排。
 
-P1 的核心发现：CIFAR-100 16-shot 下线性头（74.77%）低于零样本（75.75%），冻结文本头 + 视觉 LoRA 最佳（10ep + 验证集选轮，5 seeds：81.30 ± 0.13%）；Flowers102 上方向反转，线性头 92.26% 远高于零样本 70.40%，随机头 + 视觉 LoRA 最佳（96.61 ± 0.19%），冻结文本头稳定低 5.19（91.42 ± 0.33%）。旧 5 轮协议的 Flowers 数字（95.80 / 84.63 ± 8.71）只作 epoch 预算对照，不能再当结论。论文定位是「实证研究 + 诊断」（When Does the Language Prior Help?），不宣称普遍最优或首次。
+P1 的核心发现：CIFAR-100 16-shot 下线性头（74.77%）低于零样本（75.75%），冻结文本头 + 视觉 LoRA 最佳（10ep + 验证集选轮，5 seeds：81.30 ± 0.13%）；Flowers102 上方向反转，线性头 92.26% 远高于零样本 70.40%，随机头 + 视觉 LoRA 最佳（96.61 ± 0.19%），冻结文本头稳定低 5.19（91.42 ± 0.33%）。第三数据集 DTD（纹理，47 类）零样本 50.85、16-shot 线性头 69.50、NCM 68.53（+17.68），随机头 + LoRA 73.59 > 冻结文本头 71.06（+2.52，显著），但文本头 1e-4 72.79 与随机头打平，且 CLIP-Adapter 73.00 与 LoRA 打平——诊断方向成立，「LoRA 是共同成分」与「1e-2 崩溃」不成立。旧 5 轮协议的 Flowers 数字（95.80 / 84.63 ± 8.71）只作 epoch 预算对照，不能再当结论。论文定位是「实证研究 + 诊断」（When Does the Language Prior Help?），不宣称普遍最优或首次。
 
 ## 环境与数据
 
@@ -18,7 +18,8 @@ P1 的核心发现：CIFAR-100 16-shot 下线性头（74.77%）低于零样本�
 - 数据（已被 `.gitignore` 忽略，勿提交）：
   - `data/cifar100/{train,test}.parquet`（50k / 10k，100 类，类名内置在 `run_linear_probe.py`）
   - `data/flowers102/{train,test}.parquet` + `data/flowers102/classes.json`（102 类；训练池为官方 train+val，共 2,040 张）
-- 特征缓存：`experiments/features/<dataset>_<split>_<model>.pt`（已缓存 CIFAR-100 与 Flowers102 的 train/test）。更换模型或预处理后必须删除对应缓存。
+  - `data/dtd/{train,test}.parquet` + `data/dtd/classes.json`（47 类纹理；训练池为官方 train+val，3,760 张，测试 1,880 张；由 `scripts/prepare_dtd.py` 从 `data/dtd_raw/` 的 HF 镜像 parquet 生成）
+- 特征缓存：`experiments/features/<dataset>_<split>_<model>.pt`（已缓存 CIFAR-100、Flowers102 与 DTD 的 train/test）。更换模型或预处理后必须删除对应缓存。
 - 结果 CSV 位于 `experiments/results/`（已纳入 Git；`experiments/features/` 被忽略）。
 
 ## 常用命令
@@ -59,6 +60,8 @@ python scripts/check_paper_numbers.py   # 核对 P1_draft.md 的数字与结果 
 python scripts/text_separability.py     # 类名文本相似度（CIFAR vs Flowers）→ text_separability.csv/.md
 python scripts/prototype_alignment.py   # 文本原型 vs 16-shot 类均值（NCM）→ prototype_alignment.csv
 python scripts/error_anatomy.py         # 逐类 Δ(NCM − zero-shot) 与文本相似度相关 → error_anatomy.csv + 图
+python scripts/run_dtd_val.py           # DTD 第三数据集全套 val 协议（40 run，可续跑）
+python scripts/prompt_sensitivity.py    # 零样本提示词敏感性（三数据集）→ prompt_sensitivity.csv
 ```
 
 完整实验命令（含 Flowers102、消融 A/B/C/C2/E、validation split）均记录在 `experiments/README.md` 第 4、6 节。
@@ -84,6 +87,9 @@ python scripts/error_anatomy.py         # 逐类 Δ(NCM − zero-shot) 与文本
 | `run_shots_val.py` | 数据效率驱动：shots∈{1,2,4,8,16} × seeds，val 协议，可续跑；产出 `shots_val.csv` 等 |
 | `text_separability.py` | 类名文本原型的两两余弦相似度（最近邻均值、>0.9 比例、最相似类名对），用于检验「细粒度类名更挤」假设 |
 | `prototype_alignment.py` | 文本原型 vs 16-shot 类均值（NCM）的 Top-1、对齐度、文本/图像最近邻相似度，用于定位语言先验失效的原因 |
+| `prepare_dtd.py` | 把 `data/dtd_raw/` 的 HuggingFace `tanganke/dtd` parquet 转成 `data/dtd/{train,test}.parquet` + `classes.json` |
+| `run_dtd_val.py` | DTD 第三数据集驱动：LoRA 4 个分类头配置 + CoOp 20/40ep + CLIP-Adapter 20/50ep × 5 seeds，val 协议，按 (tag, seed) 续跑 |
+| `prompt_sensitivity.py` | 三个数据集的零样本提示词敏感性（通用模板 / 专用模板 / generic 集成），只读缓存特征 → `prompt_sensitivity.csv` |
 | `error_anatomy.py` | 逐类统计 zero-shot 与 NCM 的准确率差、与文本最近邻相似度的 Spearman 相关，判断类名失效是否集中在近似重名类 |
 
 ### 结果 CSV 约定

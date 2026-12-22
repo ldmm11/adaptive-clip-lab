@@ -6,7 +6,7 @@
 
 ## Abstract
 
-Contrastive vision-language models such as CLIP provide a zero-shot classifier for free, but how to adapt them with a handful of labelled images remains unsettled. We show that the benefit of the language-initialized classifier is a property of the dataset rather than of CLIP. On CIFAR-100, a 16-shot linear probe (74.77%) stays below zero-shot CLIP (75.75%), and keeping the text prototypes while adapting the image tower with LoRA works best (81.30%, rising to 82.05% when the prototypes are tuned with a small learning rate). On Flowers102 the ordering reverses: a linear probe reaches 92.26% against 70.40% zero-shot, and a random task-specific head with the same visual LoRA reaches 96.61%, while a frozen text head reaches 91.42% — below the linear probe on unadapted features — and a tuned one 93.62%, still below CLIP-Adapter (93.79%). Visual LoRA is the common ingredient and beats the strongest baseline on both datasets (+3.09 and +2.82), but it pays off only with a classifier that matches the granularity of the classes. The gaps are stable across five seeds, present from the early epochs, and survive ablations on injection site, rank, update magnitude, and head learning rate. We reduce the choice to a training-free diagnostic — zero-shot accuracy versus a 16-shot nearest-class-mean classifier on frozen features — that predicts which head wins: on CIFAR-100 the two are tied (75.75 vs 75.18) and the class names should be kept, on Flowers102 the 16-shot classifier reaches 93.63% against 70.40% for the names and the names should be replaced.
+Contrastive vision-language models such as CLIP provide a zero-shot classifier for free, but how to adapt them with a handful of labelled images remains unsettled. We show that the benefit of the language-initialized classifier is a property of the dataset rather than of CLIP. On CIFAR-100, a 16-shot linear probe (74.77%) stays below zero-shot CLIP (75.75%), and keeping the text prototypes while adapting the image tower with LoRA works best (81.30%, rising to 82.05% when the prototypes are tuned with a small learning rate). On Flowers102 the ordering reverses: a linear probe reaches 92.26% against 70.40% zero-shot, and a random task-specific head with the same visual LoRA reaches 96.61%, while a frozen text head reaches 91.42% — below the linear probe on unadapted features — and a tuned one 93.62%, still below CLIP-Adapter (93.79%). A third dataset, DTD (47 texture classes), agrees with Flowers102 in direction but not in magnitude: zero-shot reaches 50.85%, the 16-shot linear probe 69.50%, and with visual LoRA a random head reaches 73.59% against 71.06% for a frozen text head; yet CLIP-Adapter ties LoRA (73.00%) and prototype tuning (72.79%) closes the gap to the random head. Visual LoRA beats the strongest baseline on CIFAR-100 and Flowers102 (+3.09 and +2.82) but not on DTD, so it is a strong default rather than a universal ingredient. The gaps are stable across five seeds, present from the early epochs, and survive ablations on injection site, rank, update magnitude, and head learning rate. We reduce the choice to a training-free diagnostic — zero-shot accuracy versus a 16-shot nearest-class-mean classifier on frozen features — that predicts which head wins: on CIFAR-100 the two are tied (75.75 vs 75.18) and the class names should be kept; on Flowers102 (70.40 vs 93.63) and DTD (50.85 vs 68.53) the 16-shot classifier is far ahead and a task-specific head should be preferred.
 
 ## 1. Introduction
 
@@ -18,14 +18,14 @@ We observe that the answer is not a property of CLIP but of the dataset. On CIFA
 
 Our approach is narrow by design rather than novel in its components. We fix the adaptation method — low-rank updates (Hu et al., 2022) injected into the frozen CLIP image tower, a single well-understood way of moving the visual representation — and vary only the classifier: text prototypes kept frozen, text prototypes fine-tuned with a small learning rate, or a randomly initialized linear head trained from scratch. Holding the visual adaptation fixed converts the question "which adaptation method is best" into "which classifier matches this dataset", which controlled comparisons can answer.
 
-With validation-selected epochs and five seeds, the resulting picture is consistent across both datasets and yet splits them apart. Visual LoRA is the common ingredient: it beats the strongest non-LoRA baseline on both datasets (+3.09 over CLIP-Adapter on CIFAR-100, +2.82 on Flowers102). The classifier that unlocks it is dataset-specific. On coarse-grained CIFAR-100 the text head is best, and small-step tuning of the prototypes adds a further 0.75 points (82.05% ± 0.24). On fine-grained Flowers102 the frozen text head is 5.19 points *behind* a random head (91.42% vs 96.61%) and even falls below CoOp and CLIP-Adapter. Fine-grained adaptation does not merely need more of the language prior; it needs a decision rule that the language prior cannot supply.
+With validation-selected epochs and five seeds, the resulting picture splits the datasets apart. Visual LoRA is a strong default: it beats the strongest non-LoRA baseline on CIFAR-100 (+3.09 over CLIP-Adapter) and on Flowers102 (+2.82). The classifier that unlocks it is dataset-specific. On coarse-grained CIFAR-100 the text head is best, and small-step tuning of the prototypes adds a further 0.75 points (82.05% ± 0.24). On fine-grained Flowers102 the frozen text head is 5.19 points *behind* a random head (91.42% vs 96.61%) and even falls below CoOp and CLIP-Adapter. Fine-grained adaptation does not merely need more of the language prior; it needs a decision rule that the language prior cannot supply. A third dataset of 47 texture classes (DTD) falls on the same side as Flowers102: 16-shot nearest class means on frozen features (68.53%) far outperform the class names (50.85%), and with visual LoRA a random head (73.59%) beats a frozen text head (71.06%). Its margin is smaller, though: prototype tuning recovers most of the gap (72.79%), and visual LoRA no longer beats CLIP-Adapter (73.00%). The head ordering follows the diagnostic in all three datasets; the value of visual LoRA does not.
 
 Our contributions are:
 
-1. **A cross-dataset observation that reframes the problem.** A 16-shot linear probe is below zero-shot on CIFAR-100 (74.77 vs 75.75) and far above it on Flowers102 (92.26 vs 70.40). The benefit of a language-initialized classifier is dataset-dependent and therefore cannot be reported as a general property of CLIP adaptation.
-2. **Visual adaptation as the common ingredient.** Visual LoRA improves on prompt learning and on feature adapters on both datasets, but only when it is paired with a suitable classifier; the ingredient shared by the winning configurations is adapting the visual representation, not freezing the text head.
-3. **Classifier choice as the decisive variable.** Coarse-grained tasks favour text prototypes (81.30 frozen, 82.05 with prototype tuning); fine-grained tasks favour a task-specific head (96.61), with the frozen text head 5.19 points behind and prototype tuning recovering only part of the gap. We report this as a conditional rule, not as a new best method.
-4. **Diagnostics and a falsifiable criterion.** Injection site (MLP-dominated), rank versus scaling (the rank gain is largely the update magnitude $\alpha/r$), data efficiency, and the parameter–accuracy frontier, plus a training-free diagnostic — zero-shot accuracy versus a 16-shot nearest-class-mean classifier on frozen features — that separates the two datasets (75.75 vs 75.18 on CIFAR-100; 70.40 vs 93.63 on Flowers102) and predicts which head will win.
+1. **A cross-dataset observation that reframes the problem.** A 16-shot linear probe is below zero-shot on CIFAR-100 (74.77 vs 75.75) and far above it on Flowers102 (92.26 vs 70.40) and DTD (69.50 vs 50.85). The benefit of a language-initialized classifier is dataset-dependent and therefore cannot be reported as a general property of CLIP adaptation.
+2. **Visual adaptation as a strong default, with a measured exception.** Visual LoRA improves on prompt learning and on feature adapters on CIFAR-100 and Flowers102, but only when it is paired with a suitable classifier; on DTD it ties CLIP-Adapter, so we report it as a strong default rather than a universal ingredient.
+3. **Classifier choice as the decisive variable.** Coarse-grained tasks favour text prototypes (81.30 frozen, 82.05 with prototype tuning); fine-grained tasks favour a task-specific head (96.61), with the frozen text head 5.19 points behind and prototype tuning recovering only part of the gap. DTD reproduces the direction (random 73.59 vs frozen text 71.06) with a smaller margin (tuned text 72.79 ties the random head). We report this as a conditional rule, not as a new best method.
+4. **Diagnostics and a falsifiable criterion.** Injection site (MLP-dominated), rank versus scaling (the rank gain is largely the update magnitude $\alpha/r$), data efficiency, and the parameter–accuracy frontier, plus a training-free diagnostic — zero-shot accuracy versus a 16-shot nearest-class-mean classifier on frozen features — that separates the datasets (75.75 vs 75.18 on CIFAR-100; 70.40 vs 93.63 on Flowers102; 50.85 vs 68.53 on DTD) and predicts which head will win.
 
 The rest of the paper is organized as follows. §2 positions the work with respect to prompt learning, visual adaptation, and parameter-efficient fine-tuning. §3 defines the adaptation and the three classifiers under a single objective. §4 reports the main comparison, the ablations, and the two diagnostics that motivate our hypotheses. §5 discusses when the language prior should be expected to help and what follows for practice.
 
@@ -41,7 +41,7 @@ Prompt learning keeps both encoders frozen and learns the context around class n
 
 ### 2.3 Visual-side adaptation
 
-A second line adapts the image side while leaving the text classifier in place. CLIP-Adapter (Gao et al., 2024) adds a bottleneck residual branch to the visual features; Tip-Adapter (Zhang et al., 2022) builds a non-parametric cache from the few-shot training set and combines it with the zero-shot logits; TPT (Shu et al., 2022) optimizes prompts at test time with entropy minimization; VPT (Jia et al., 2022) inserts learnable tokens into the vision transformer. These methods mostly retain the language-initialized classifier and vary how the features are corrected. Our study asks the orthogonal question: given a fixed visual adaptation, does retaining the language classifier help? The answer we find is that it depends on the granularity of the classes, which is not visible when only one dataset is studied.
+A second line adapts the image side while leaving the text classifier in place. CLIP-Adapter (Gao et al., 2024) adds a bottleneck residual branch to the visual features; Tip-Adapter (Zhang et al., 2022) builds a non-parametric cache from the few-shot training set and combines it with the zero-shot logits; TPT (Shu et al., 2022) optimizes prompts at test time with entropy minimization; VPT (Jia et al., 2022) inserts learnable tokens into the vision transformer. These methods mostly retain the language-initialized classifier and vary how the features are corrected. Our study asks the orthogonal question: given a fixed visual adaptation, does retaining the language classifier help? The answer we find is that it depends on whether a 16-shot classifier on frozen features already beats the class names — a quantity that correlates with granularity but is not the same thing (§4.7), and one that is not visible when only one dataset is studied.
 
 ### 2.4 Parameter-efficient fine-tuning
 
@@ -49,7 +49,7 @@ Low-rank adaptation (Hu et al., 2022) parameterizes a weight update as a product
 
 ### 2.5 Positioning
 
-We do not introduce a new parameter-efficient family. We use one (visual LoRA), hold it fixed, and compare the three classifiers it can be paired with, across a coarse-grained and a fine-grained dataset, under a single protocol with validation-based model selection and five seeds. The contribution is the conditional statement this design supports — the language prior pays off when text prototypes already separate the classes, and it costs accuracy when they do not — together with the ablations that rule out the obvious alternative explanations (injection site, rank, update magnitude, head learning rate, epoch budget, training instability).
+We do not introduce a new parameter-efficient family. We use one (visual LoRA), hold it fixed, and compare the three classifiers it can be paired with, across three datasets of different granularity, under a single protocol with validation-based model selection and five seeds. The contribution is the conditional statement this design supports — the language prior pays off when text prototypes already separate the classes, and it costs accuracy when they do not — together with the ablations that rule out the obvious alternative explanations (injection site, rank, update magnitude, head learning rate, epoch budget, training instability).
 
 ## 3. Method
 
@@ -101,7 +101,7 @@ $$
 
 with $\mathbf{b}=\mathbf{0}$ and $s=100$. This head is initialized at the zero-shot classifier, so training only has to move the visual features towards the prototypes. We consider two variants: the head is frozen (only LoRA is trained), or the prototypes are fine-tuned with a small learning rate $\eta_{\text{head}} \in \{10^{-4}, 10^{-2}\}$ while the LoRA parameters use $\eta_{\text{LoRA}} = 10^{-4}$.
 
-**Task-specific linear head.** We replace the prototypes with a randomly initialized linear layer $W_{\text{cls}} \in \mathbb{R}^{C \times 512}$ and train it jointly with LoRA. This head has no language prior and must learn the decision boundaries from the $16C$ training examples only; it has 51,300 parameters for $C=100$ and 52,326 for $C=102$.
+**Task-specific linear head.** We replace the prototypes with a randomly initialized linear layer $W_{\text{cls}} \in \mathbb{R}^{C \times 512}$ and train it jointly with LoRA. This head has no language prior and must learn the decision boundaries from the $16C$ training examples only; it has 51,300 parameters for $C=100$, 52,326 for $C=102$ and 24,111 for $C=47$ (DTD).
 
 Both variants are trained with the same objective,
 
@@ -127,7 +127,7 @@ The method has three design axes, each studied by holding the others fixed:
 2. **How much capacity**: rank $r \in \{2,4,8,16\}$ with $\alpha = 2r$, and the scaling $\alpha/r$ at fixed $r$.
 3. **How to classify**: frozen text prototypes, fine-tuned text prototypes, or a randomly initialized linear head.
 
-The same recipe is applied to a coarse-grained dataset (CIFAR-100) and a fine-grained one (Flowers102) to test whether the conclusions transfer across granularity.
+The same recipe is applied to a coarse-grained dataset (CIFAR-100), a fine-grained one (Flowers102) and a texture dataset (DTD) to test whether the conclusions transfer across granularity.
 
 ---
 
@@ -135,10 +135,11 @@ The same recipe is applied to a coarse-grained dataset (CIFAR-100) and a fine-gr
 
 ### 4.1 Setup
 
-**Datasets.** We use one coarse-grained and one fine-grained benchmark.
+**Datasets.** We use three benchmarks of different granularity: a coarse-grained object dataset, a fine-grained flower dataset and a texture dataset.
 
 - **CIFAR-100**: 100 classes, 50,000 training and 10,000 test images. The 16-shot training set has 1,600 images; we hold out another 16 images per class (1,600) for validation.
 - **Flowers102**: 102 classes. We take the official train+val split as the training pool (2,040 images, 20 per class) and the official test split (6,149 images) as the test set. The 16-shot training set has 1,632 images; validation uses 4 images per class (408).
+- **DTD** (Cimpoi et al., 2014): 47 texture classes. We take the official train+val split as the training pool (3,760 images, 80 per class) and the official test split (1,880 images, 40 per class) as the test set. The 16-shot training set has 752 images; validation uses 16 images per class (752). Its class names are adjectives (*banded*, *polka-dotted*, …), so the standard prompt is grammatically awkward; §4.7 reports a template-sensitivity check.
 
 **Backbone and preprocessing.** CLIP ViT-B/32 with frozen weights, images resized to 224×224 with the official preprocessing. Image features are L2-normalized before the classifier; the logit scale is fixed at $s=100$.
 
@@ -148,8 +149,8 @@ The same recipe is applied to a coarse-grained dataset (CIFAR-100) and a fine-gr
 
 - *Zero-shot CLIP* with the prompt "a photo of a {class}."
 - *Linear probe* on frozen CLIP features, trained on the same 16-shot split.
-- *CoOp* with 16 context tokens, 20 epochs (CIFAR-100) and 40 epochs (Flowers102), budget selected on validation.
-- *CLIP-Adapter* with a bottleneck of 4 and residual ratio 0.2, 20 epochs (CIFAR-100) and 50 epochs (Flowers102), budget selected on validation.
+- *CoOp* with 16 context tokens, 20 epochs (CIFAR-100) and 40 epochs (Flowers102 and DTD), budget selected on validation.
+- *CLIP-Adapter* with a bottleneck of 4 and residual ratio 0.2, 20 epochs (CIFAR-100) and 50 epochs (Flowers102 and DTD), budget selected on validation.
 
 **Metrics and statistics.** Top-1 and top-5 accuracy, number of trainable parameters, and accuracy as a function of the parameter budget. All results are averaged over 5 seeds (0–4). Because seeds and splits are shared, we compare methods with paired tests over seeds: a paired $t$-test plus a bootstrap 95% CI of the mean difference (20,000 resamples). With 5 seeds the smallest attainable $p$-value of a sign-flip test is 0.0625, so we treat the $t$-test and bootstrap interval as primary evidence.
 
@@ -157,22 +158,22 @@ The same recipe is applied to a coarse-grained dataset (CIFAR-100) and a fine-gr
 
 Table 1: main results under the unified protocol.
 
-| Method | CIFAR-100 Top-1 | CIFAR-100 Top-5 | Flowers102 Top-1 | Flowers102 Top-5 | Trainable params |
-|---|---:|---:|---:|---:|---:|
-| Zero-shot | 75.75 | 93.78 | 70.40 | 85.51 | 0 |
-| Linear probe | 74.77 ± 0.27 | 94.21 | 92.26 ± 0.11 | 98.13 | 51,300 / 52,326 |
-| CoOp | 76.02 ± 0.80 | 94.44 | 92.79 ± 0.48 | 99.12 | 8,192 |
-| CLIP-Adapter | 78.21 ± 0.27 | 94.97 | 93.79 ± 0.13 | 99.26 | 131,712 |
-| LoRA + text head (frozen) | 81.30 ± 0.13 | 96.60 | 91.42 ± 0.33 | 98.57 | 884,736 |
-| LoRA + text head ($\eta=10^{-4}$) | **82.05 ± 0.24** | **96.83** | 93.62 ± 0.17 | 99.17 | 937,062 |
-| LoRA + linear head (random) | 79.43 ± 0.23 | 95.79 | **96.61 ± 0.19** | **99.65** | 936,036 / 937,062 |
+| Method | CIFAR-100 Top-1 | CIFAR-100 Top-5 | Flowers102 Top-1 | Flowers102 Top-5 | DTD Top-1 | DTD Top-5 | Trainable params |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Zero-shot | 75.75 | 93.78 | 70.40 | 85.51 | 50.85 | 80.96 | 0 |
+| Linear probe | 74.77 ± 0.27 | 94.21 | 92.26 ± 0.11 | 98.13 | 69.50 ± 0.62 | 92.38 | 51,300 / 52,326 / 24,111 |
+| CoOp | 76.02 ± 0.80 | 94.44 | 92.79 ± 0.48 | 99.12 | 69.33 ± 0.77 | 92.89 | 8,192 |
+| CLIP-Adapter | 78.21 ± 0.27 | 94.97 | 93.79 ± 0.13 | 99.26 | 73.00 ± 0.92 | 94.04 | 131,712 |
+| LoRA + text head (frozen) | 81.30 ± 0.13 | 96.60 | 91.42 ± 0.33 | 98.57 | 71.06 ± 0.86 | 93.16 | 884,736 |
+| LoRA + text head ($\eta=10^{-4}$) | **82.05 ± 0.24** | **96.83** | 93.62 ± 0.17 | 99.17 | 72.79 ± 0.85 | 94.20 | 936,036 / 937,062 / 908,847 |
+| LoRA + linear head (random) | 79.43 ± 0.23 | 95.79 | **96.61 ± 0.19** | **99.65** | **73.59 ± 1.09** | **94.42** | 936,036 / 937,062 / 908,847 |
 
 Observations:
 
-1. **The two datasets disagree on the classifier.** On CIFAR-100 the text-initialized head is better than the random head by 1.87 points (81.30 vs 79.43, paired $p=0.0002$); small-step tuning of the prototypes adds another 0.75 (82.05, $p=0.0017$). On Flowers102 the ordering reverses: the random head reaches 96.61, which is 5.19 points above the frozen text head and 2.99 above the tuned text head ($p<0.001$ for both).
-2. **Visual LoRA is the common ingredient.** It beats the strongest baseline on both datasets: +3.09 over CLIP-Adapter on CIFAR-100 with the frozen text head (81.30 vs 78.21, bootstrap CI [+2.94, +3.24]) and +3.84 with the tuned text head; +2.82 on Flowers102 (96.61 vs 93.79, CI [+2.69, +2.94]).
-3. **Linear probe beats zero-shot on Flowers102 but not on CIFAR-100.** 92.26 vs 70.40 on Flowers102, 74.77 vs 75.75 on CIFAR-100. This is the first sign that the value of the language prior is dataset-dependent: on coarse classes the text prototypes already separate the classes well, and 1,600 examples are not enough to learn a better linear boundary; on fine-grained classes the prototypes are close together and a task-specific boundary helps a lot.
-4. **Longer training matters for the baselines too.** Under the earlier fixed budget, CoOp and CLIP-Adapter were 2.18 and 1.11 points lower on Flowers102; the gap between LoRA and the baselines shrinks once the baselines also get validation-selected budgets.
+1. **The datasets disagree on the classifier.** On CIFAR-100 the text-initialized head is better than the random head by 1.87 points (81.30 vs 79.43, paired $p=0.0002$); small-step tuning of the prototypes adds another 0.75 (82.05, $p=0.0017$). On Flowers102 the ordering reverses: the random head reaches 96.61, which is 5.19 points above the frozen text head and 2.99 above the tuned text head ($p<0.001$ for both). DTD follows Flowers102 in direction but not in magnitude: the random head (73.59) is 2.52 points above the frozen text head (71.06, $p=0.027$), while the tuned text head (72.79) is statistically tied with the random head (+0.80, $p=0.26$).
+2. **Visual LoRA is a strong default, not a universal ingredient.** It beats the strongest baseline on CIFAR-100 (+3.09 over CLIP-Adapter with the frozen text head, 81.30 vs 78.21, bootstrap CI [+2.94, +3.24]; +3.84 with the tuned text head) and on Flowers102 (+2.82, 96.61 vs 93.79, CI [+2.69, +2.94]). On DTD it does not: LoRA with a random head (73.59) ties CLIP-Adapter (73.00, difference +0.59, $p=0.47$), and LoRA with a frozen text head (71.06) is 1.94 points *below* CLIP-Adapter ($p=0.009$).
+3. **Linear probe beats zero-shot on Flowers102 and DTD but not on CIFAR-100.** 92.26 vs 70.40 on Flowers102, 69.50 vs 50.85 on DTD (+18.65), 74.77 vs 75.75 on CIFAR-100. This is the first sign that the value of the language prior is dataset-dependent: on coarse classes the text prototypes already separate the classes well, and 1,600 examples are not enough to learn a better linear boundary; on fine-grained or texture classes the prototypes are weak and a task-specific boundary helps a lot.
+4. **Longer training matters for the baselines too.** Under the earlier fixed budget, CoOp and CLIP-Adapter were 2.18 and 1.11 points lower on Flowers102; the gap between LoRA and the baselines shrinks once the baselines also get validation-selected budgets. On DTD the validation-selected budgets are 40 epochs for CoOp (69.33) and 50 for CLIP-Adapter (73.00).
 
 ### 4.3 Where to adapt
 
@@ -226,7 +227,16 @@ Table 4b: Flowers102 classifier variants (5 seeds, val selected).
 | text, $\eta=10^{-4}$ | 51,300 | 93.62 ± 0.17 | −2.99 ($p<0.001$) |
 | text, frozen | 0 | 91.42 ± 0.33 | −5.19 ($p<0.001$) |
 
-Three findings.
+Table 4c: DTD classifier variants (5 seeds, val selected).
+
+| Head | Trainable params | Top-1 | Δ vs frozen text |
+|---|---:|---:|---:|
+| text, frozen | 0 | 71.06 ± 0.86 | — |
+| text, $\eta=10^{-4}$ | 24,111 | 72.79 ± 0.85 | +1.73 ($p=0.0027$) |
+| text, $\eta=10^{-2}$ | 24,111 | 71.34 ± 0.83 | +0.28 (n.s.) |
+| random linear | 24,111 | **73.59 ± 1.09** | +2.52 ($p=0.027$) |
+
+Four findings.
 
 **The language prior is worth +1.87 on CIFAR-100, at zero parameter cost.** Freezing the text head already beats the random head; the gap is stable across seeds (79.19–79.81 vs 81.14–81.43).
 
@@ -234,11 +244,13 @@ Three findings.
 
 **On Flowers102 the text head is not unstable, it is limited.** The two text-head variants are tightly concentrated (91.42 ± 0.33 and 93.62 ± 0.17), and in the validation curves the gap to the random head is present from the early epochs rather than appearing only at convergence. Tuning the prototypes recovers 2.20 points but still lands 2.99 points below the random head and only ties CLIP-Adapter (93.79 vs 93.62, $p=0.082$). The bottleneck is therefore the capacity/separability of the text prototypes for fine-grained classes, not training instability.
 
+**DTD is an intermediate case: the frozen text head loses, but prototype tuning reaches parity.** The ordering of Table 4c matches Flowers102 — the random head is 2.52 points above the frozen text head ($p=0.027$), and the frozen text head is 1.94 points below CLIP-Adapter ($p=0.009$) — yet the margin is smaller: tuning the prototypes with $\eta=10^{-4}$ gains 1.73 points, ties the random head (+0.80, $p=0.26$) and ties CLIP-Adapter (72.79 vs 73.00, difference −0.21, $p=0.71$), and $\eta=10^{-2}$ neither helps nor collapses (71.34, n.s.). Two observations from CIFAR-100 therefore do not generalise to DTD: the learning-rate "switch" that degrades the CIFAR-100 text head at $10^{-2}$ is absent, and the tuned text head is not left behind by the random head. What does generalise is the direction: whenever 16-shot class means beat the class names by a wide margin (§4.7), the frozen text head is the wrong classifier.
+
 ### 4.6 Data efficiency and parameter budget
 
 Figure 2 (data efficiency, CIFAR-100) reports top-1 as a function of shots per class under the same protocol as Table 1: 1 → 76.91 ± 0.55, 2 → 77.83 ± 0.57, 4 → 78.60 ± 0.51, 8 → 79.75 ± 0.36, 16 → 81.30 ± 0.13. A single shot already exceeds zero-shot (75.75) by 1.16 points, each doubling of the shot budget buys between 0.8 and 1.6 points, and the curve is still rising at 16 shots, so the 16-shot operating point of the previous sections is not a saturation point. The validation-selected epoch was the last one (10) in all 25 runs, so within this budget the model does not overfit even at 16 shots. The span between 1 and 16 shots (+4.39) is larger than the span between the worst and the best classifier on CIFAR-100 (+2.62 from the random head to the tuned text head), which is why we fix the shot budget everywhere else and vary only the classifier.
 
-Figure 3 (parameter–accuracy Pareto) places all methods from both datasets on the same axes. On CIFAR-100, zero-shot (0 params, 75.75) dominates the 16-shot linear probe (51,300, 74.77); CoOp (8,192, 76.02) and CLIP-Adapter (131,712, 78.21) improve the frontier, and LoRA configurations extend it up to 1.77M parameters. On Flowers102 the frontier is completely different: the linear probe (51,300, 92.26) is already far above zero-shot, and LoRA with a random head (936k, 96.61) is the best point, with the text-head variants below the adapter and CoOp points at similar budgets. Parameter efficiency alone therefore does not identify a winning method; the classifier head does.
+Figure 3 (parameter–accuracy Pareto) places all methods from the three datasets on the same axes. On CIFAR-100, zero-shot (0 params, 75.75) dominates the 16-shot linear probe (51,300, 74.77); CoOp (8,192, 76.02) and CLIP-Adapter (131,712, 78.21) improve the frontier, and LoRA configurations extend it up to 1.77M parameters. On Flowers102 the frontier is completely different: the linear probe (51,300, 92.26) is already far above zero-shot, and LoRA with a random head (936k, 96.61) is the best point, with the text-head variants below the adapter and CoOp points at similar budgets. On DTD the frontier is compressed: the linear probe (69.50) is far above zero-shot (50.85), CoOp (69.33) sits next to it, CLIP-Adapter (73.00) is the best point among the non-LoRA methods, and LoRA with a random head (73.59) only ties it, while the frozen text head (71.06) falls below the adapter despite 6.7 times its parameter count. Parameter efficiency alone therefore does not identify a winning method; the classifier head does, and the advantage of visual LoRA over a cheap feature adapter is dataset-dependent.
 
 ### 4.7 When does the language prior help?
 
@@ -250,16 +262,18 @@ Table 5: text prototypes versus 16-shot image prototypes (frozen CLIP features, 
 |---|---:|---:|---:|---:|---:|
 | CIFAR-100 | 0.840 | 0.881 | 75.75 | 75.18 ± 0.34 | −0.57 |
 | Flowers102 | 0.770 | 0.900 | 70.40 | 93.63 ± 0.11 | **+23.23** |
+| DTD | 0.801 | 0.864 | 50.85 | 68.53 ± 0.45 | **+17.68** |
 
 The text NN similarity is the mean cosine similarity between each class name and its closest other class name; the image NN similarity is the same quantity computed on class means of the frozen image features (Table 5, `text_separability` / `prototype_alignment` artifacts).
 
-1. **Text crowding is not the explanation.** Class names are *less* crowded on Flowers102 (0.770) than on CIFAR-100 (0.840), and only 7.8% of the Flowers102 classes have a near-duplicate name above 0.9 against 2.0% for CIFAR-100. The fine-grained names are not uniformly closer to each other; the cry of "the text prototypes collide" does not survive the measurement.
+1. **Text crowding is not the explanation.** Class names are *less* crowded on Flowers102 (0.770) than on CIFAR-100 (0.840), and only 7.8% of the Flowers102 classes have a near-duplicate name above 0.9 against 2.0% for CIFAR-100; DTD sits in between (0.801, 4.3% above 0.9) yet behaves like Flowers102. The names are not uniformly closer to each other where the text head fails; the cry of "the text prototypes collide" does not survive the measurement.
 
-2. **What separates the datasets is whether 16 examples beat the class names.** A nearest-class-mean classifier built from the same 16 training images reaches 75.18 on CIFAR-100, i.e. 0.57 points *below* the text prototypes, and 93.63 on Flowers102, i.e. 23.23 points *above* them. On CIFAR-100, 16 images per class cannot build a classifier that beats the class names, so the language prior is the best classifier available; on Flowers102 the frozen features already support an accurate classifier and the language prior discards it.
-3. **This predicts the ranking of heads.** On CIFAR-100 a text head starts at a classifier as good as anything 16 shots can build, and adapting the features towards the prototypes improves it (81.30). On Flowers102 the same initialization pulls the features towards directions that encode the wrong distinctions, and the random head wins (96.61) because the data supports a decision rule that the names cannot express.
-4. **Two mechanisms remain open.** Capacity of the decision rule (51,300 free parameters versus zero) and the interaction with visual adaptation are not separated by our experiments: both predict the observed ordering on Flowers102, and the fact that tuned prototypes only reach the adapter baseline (93.62 vs 93.79) is consistent with either.
+2. **What separates the datasets is whether 16 examples beat the class names.** A nearest-class-mean classifier built from the same 16 training images reaches 75.18 on CIFAR-100, i.e. 0.57 points *below* the text prototypes, 93.63 on Flowers102 (+23.23) and 68.53 on DTD (+17.68). On CIFAR-100, 16 images per class cannot build a classifier that beats the class names, so the language prior is the best classifier available; on Flowers102 and DTD the frozen features already support a much better classifier and the language prior discards it.
+3. **This predicts the ranking of heads.** On CIFAR-100 a text head starts at a classifier as good as anything 16 shots can build, and adapting the features towards the prototypes improves it (81.30). On Flowers102 the same initialization pulls the features towards directions that encode the wrong distinctions, and the random head wins (96.61) because the data supports a decision rule that the names cannot express. DTD follows the same logic with a smaller margin: the random head beats the frozen text head (73.59 vs 71.06), and the tuned text head reaches parity (72.79) rather than overtaking it.
+4. **Two mechanisms remain open.** Capacity of the decision rule (51,300 free parameters versus zero) and the interaction with visual adaptation are not separated by our experiments: both predict the observed ordering on Flowers102, and the fact that tuned prototypes only reach the adapter baseline (93.62 vs 93.79) is consistent with either. DTD adds a hint: there the tuned text head ties the random head, so once the prototypes are allowed to move, the data-specific directions can be learned on the text side as well — the frozen prior, not the language classifier per se, is what loses.
+5. **The diagnostic is not an artefact of one prompt.** All numbers above use the single template "a photo of a {class}.". On the same frozen features, a seven-template generic ensemble gives 76.11 on CIFAR-100 (+0.36), 70.95 on Flowers102 (+0.55) and 52.77 on DTD (+1.92); the best dataset-specific template gives 71.85 on Flowers102 (+1.45) and 55.80 on DTD (+4.95, "a {class} texture.", as the DTD names are adjectives). The sign of the diagnostic is unchanged under the best template for each dataset: NCM minus zero-shot is −0.93 on CIFAR-100 (75.18 vs 76.11), +21.78 on Flowers102 (93.63 vs 71.85) and +12.73 on DTD (68.53 vs 55.80).
 
-Points 1–3 are measured on the two datasets; point 4 and the granularity explanation itself need the additional datasets listed in §4.8.
+Points 1–3 are measured on three datasets. DTD also tests the granularity reading directly: it is neither coarse objects nor fine-grained species but a texture vocabulary, and its position on the diagnostic (+17.68) is what places it with Flowers102 — its head ordering follows the diagnostic rather than the label "fine-grained".
 
 ### 4.7.1 Per-class anatomy
 
@@ -271,7 +285,7 @@ Two facts emerge. First, the gain from replacing a name with 16 class means is u
 
 ### 4.8 Limitations
 
-- **Two datasets.** CIFAR-100 is coarse and Flowers102 is fine-grained, but both are small-image classification benchmarks; DTD and Stanford Cars are needed to check whether granularity, not dataset identity, is the causal factor.
+- **Three datasets, one prompt.** CIFAR-100 (coarse objects), Flowers102 (fine-grained flowers) and DTD (texture attributes) cover three kinds of class vocabulary, but all are small-image benchmarks and the diagnostic rests on three points. Stanford Cars or a domain-shift benchmark would test whether the rule holds where the 16-shot classifier is only moderately better than the names. All main numbers use one prompt template; the template-sensitivity check in §4.7 shows the sign of the diagnostic is unchanged, but the absolute zero-shot level of DTD in particular is prompt-sensitive (+4.95 with "a {class} texture.").
 - **One backbone.** All results use ViT-B/32; larger backbones have stronger text priors and may shift the crossover point.
 - **Five seeds.** With $n=5$, non-parametric tests cannot reach $p<0.05$; we rely on paired $t$-tests and bootstrap intervals. Ten seeds would be needed for a fully non-parametric claim.
 - **Fixed epoch budget.** The 10-epoch budget is selected on validation for every method, but the search is coarse (10 for LoRA, 20/50 for the baselines); a finer sweep could change the ranking by a few tenths.
@@ -281,24 +295,26 @@ Two facts emerge. First, the gain from replacing a name with 16 class means is u
 
 ### 5.1 A two-number diagnostic
 
-The comparison we report reduces to a measurement that costs two runs and no tuning: zero-shot accuracy, and the accuracy of a 16-shot classifier on frozen CLIP features (a linear probe or nearest class means; the two agree to within 1.4 points in our experiments, Table 5). When that classifier is at or below zero-shot (CIFAR-100: 75.18 and 74.77 vs 75.75), 16 examples per class cannot build a better decision rule than the class names, so the language prior is the best classifier available; the recipe is then to adapt the image tower and keep the prototypes, optionally with a small learning rate on them (+0.75). When the 16-shot classifier is far above zero-shot (Flowers102: 93.63 and 92.26 vs 70.40), the class names are discarding information that the frozen features already contain, and the adapted features should be classified by a task-specific head (+5.19 over the frozen text head, +2.99 over the tuned one).
+The comparison we report reduces to a measurement that costs two runs and no tuning: zero-shot accuracy, and the accuracy of a 16-shot classifier on frozen CLIP features (a linear probe or nearest class means; the two agree to within 1.4 points in our experiments, Table 5). When that classifier is at or below zero-shot (CIFAR-100: 75.18 and 74.77 vs 75.75), 16 examples per class cannot build a better decision rule than the class names, so the language prior is the best classifier available; the recipe is then to adapt the image tower and keep the prototypes, optionally with a small learning rate on them (+0.75). When the 16-shot classifier is far above zero-shot (Flowers102: 93.63 and 92.26 vs 70.40; DTD: 68.53 and 69.50 vs 50.85), the class names are discarding information that the frozen features already contain, and the adapted features should be classified by a task-specific head (+5.19 over the frozen text head on Flowers102, +2.52 on DTD). The diagnostic is ordinal, not a guarantee of a large margin: on DTD the tuned text head ties the random head (72.79 vs 73.59), whereas on Flowers102 it does not (93.62 vs 96.61). What the diagnostic decides is the sign — whether a frozen language classifier is the right starting point — not how many points the head swap is worth.
 
-The diagnostic also predicts the failure mode we observe. On Flowers102 the frozen text head (91.42%) lands below a nearest-class-mean classifier built from 16 images per class (93.63%): adapting the image tower towards class-name directions moves the features in a direction that does not separate fine-grained classes. This is why we describe the frozen text head on Flowers102 as mis-specified rather than merely weak, and why "let the head train" only closes part of the gap.
+The diagnostic also predicts the failure mode we observe. On Flowers102 the frozen text head (91.42%) lands below a nearest-class-mean classifier built from 16 images per class (93.63%): adapting the image tower towards class-name directions moves the features in a direction that does not separate fine-grained classes. This is why we describe the frozen text head on Flowers102 as mis-specified rather than merely weak, and why "let the head train" only closes part of the gap. On DTD the frozen text head (71.06%) does improve on the NCM (68.53%), but it still loses to CLIP-Adapter (73.00%) and to the random head (73.59%), and here tuning the prototypes is enough to close the gap.
 
 ### 5.2 Scope
 
 Our claim is conditional in three ways, and we prefer to state them as conditions rather than to hide them behind a single averaged table.
 
-1. **Granularity is a summary, not the measured variable.** We chose one coarse-grained and one fine-grained dataset, and what we actually measured is whether a 16-shot classifier beats the class names (Table 5); granularity only correlates with that quantity. DTD or Stanford Cars would test whether the correlation holds, and if a third dataset breaks the pattern the rule should be restated in terms of the diagnostic of §5.1 and granularity dropped as the explanation.
-2. **One backbone.** All results use ViT-B/32. Larger backbones have stronger text priors and are likely to shift the crossover point; whether the ordering of heads survives is an open question, not an assumption.
-3. **Statistics and budget.** Five seeds rule out non-parametric tests at $p<0.05$, and the epoch budget is coarse (10 for LoRA, 20/50 for the baselines). The gaps we rely on are three to five points, well above the seed noise of ±0.3, so we do not expect either limitation to reverse the ordering, but the exact magnitudes should be treated as approximate.
+1. **Granularity is a summary, not the measured variable.** We chose a coarse-grained object dataset, a fine-grained flower dataset and a texture dataset, and what we actually measured is whether a 16-shot classifier beats the class names (Table 5); granularity only correlates with that quantity. DTD supports this reading: it is neither coarse objects nor fine-grained species, yet its position on the diagnostic (+17.68) places it with Flowers102 and its head ordering follows the diagnostic (random head 73.59 vs frozen text 71.06; tuned text 72.79 ties the random head). We therefore state the rule in terms of the diagnostic of §5.1 and treat granularity as a correlate. The boundary case — a dataset where the 16-shot classifier is only slightly better than the names — is untested.
+2. **Visual LoRA is not a universal winner.** It beats CLIP-Adapter on CIFAR-100 and Flowers102 but ties it on DTD, where the cheap feature adapter is already as good. The classifier choice is what the diagnostic predicts; the choice of visual adaptation method is a separate, dataset-dependent decision.
+3. **One backbone.** All results use ViT-B/32. Larger backbones have stronger text priors and are likely to shift the crossover point; whether the ordering of heads survives is an open question, not an assumption.
+4. **Statistics and budget.** Five seeds rule out non-parametric tests at $p<0.05$, and the epoch budget is coarse (10 for LoRA, 20/50 for the baselines). The gaps we rely on are three to five points, well above the seed noise of ±0.3, so we do not expect either limitation to reverse the ordering, but the exact magnitudes should be treated as approximate. On DTD the gap between the random and the tuned text head (+0.80) is not statistically significant with five seeds, and we report it as a tie.
 
 ### 5.3 Conclusion
 
-We asked when a language-initialized classifier helps in few-shot CLIP adaptation, and found that the answer is a property of the task rather than of CLIP. Visual LoRA is the common ingredient — it beats prompt learning and feature adapters on both datasets — but it pays off only with a classifier that matches the task: on CIFAR-100 text prototypes are best (81.30% frozen, 82.05% with prototype tuning) because 16 examples per class cannot build a better classifier than the names, while on Flowers102 a random task-specific head is best (96.61%) because the frozen features already support 93.63% from 16 class means and the names discard that information. The frozen text head loses 5.19 points there, falling below CoOp and CLIP-Adapter. The effect is stable across seeds, visible from the early epochs, and survives ablations on injection site, rank, update magnitude, and head learning rate. We summarize the finding as a two-number diagnostic — zero-shot versus a 16-shot classifier on frozen features — that predicts which head will win, and we report the two mechanisms that remain open so that they can be tested on further datasets.
+We asked when a language-initialized classifier helps in few-shot CLIP adaptation, and found that the answer is a property of the task rather than of CLIP. Visual LoRA is a strong default — it beats prompt learning and feature adapters on CIFAR-100 and Flowers102 — but it pays off only with a classifier that matches the task, and on DTD it ties the cheap CLIP-Adapter. The classifier that wins is predicted by a training-free diagnostic: on CIFAR-100 text prototypes are best (81.30% frozen, 82.05% with prototype tuning) because 16 examples per class cannot build a better classifier than the names; on Flowers102 a random task-specific head is best (96.61%) because the frozen features already support 93.63% from 16 class means and the names discard that information, and the frozen text head loses 5.19 points there, falling below CoOp and CLIP-Adapter; on DTD the 16-shot classifier is also far ahead of the names (68.53% vs 50.85%), the random head beats the frozen text head (73.59% vs 71.06%), and prototype tuning reaches parity (72.79%). The effect is stable across seeds, visible from the early epochs, and survives ablations on injection site, rank, update magnitude, and head learning rate. We summarize the finding as a two-number diagnostic — zero-shot versus a 16-shot classifier on frozen features — that predicts which head will win, and we report the mechanisms that remain open so that they can be tested on further datasets.
 
 ## References
 
+- Cimpoi, M., Maji, S., Kokkinos, I., Mohamed, S., Vedaldi, A. (2014). Describing textures in the wild. *CVPR*.
 - Gao, P., Geng, S., Zhang, R., Ma, T., Fang, R., Zhang, Y., Li, H., Qiao, Y. (2024). CLIP-Adapter: Better vision-language models with feature adapters. *International Journal of Computer Vision*.
 - Houlsby, N., Giurgiu, A., Jastrzebski, S., Morrone, B., De Laroussilhe, Q., Gesmundo, A., Attariyan, M., Gelly, S. (2019). Parameter-efficient transfer learning for NLP. *ICML*.
 - Hu, E. J., Shen, Y., Wallis, P., Allen-Zhu, Z., Li, Y., Wang, S., Wang, L., Chen, W. (2022). LoRA: Low-rank adaptation of large language models. *ICLR*.
@@ -317,8 +333,9 @@ We asked when a language-initialized classifier helps in few-shot CLIP adaptatio
 ## 待办（写作层面）
 
 - Fig. 1 已完成（`reports/figures/fig1_method.png` / `.pdf`，脚本 `scripts/plot_fig1.py`），正文在 §3.2 引用。
-- Fig. 2 已在 2026-12-22 用 val 协议重跑（`shots_val.csv`），§4.6 已同步，旧 5 轮数字不再引用；Fig. 3 的参数/准确率点本就用 5 seeds + val 协议，若加“文本头 1e-4（82.05）”点需同时改 `plot_pareto_cross_dataset.py`。
+- Fig. 2 已在 2026-12-22 用 val 协议重跑（`shots_val.csv`），§4.6 已同步，旧 5 轮数字不再引用；Fig. 3 已改为三面板（CIFAR / Flowers / DTD，`plot_pareto_cross_dataset.py`）。
 - §3.4 的“baselines 的预算也用 val 选”已在 §4.1 给出对应数字（CoOp 20/40ep、Adapter 20/50ep）；数字来自 5 seeds 的选定预算，备选预算只有 3 seeds。
 - 若补 text-tower LoRA 消融，§3.2 的“不适配文本塔”需要改成“默认不适配，附录给出对照”。
-- 参考文献目前是手写条目（`## References`），投稿前需换成 BibTeX（`refs.bib`）并核对卷期页码。
-- §5.1 的“两数诊断”目前在两个数据集上成立；第三个数据集（DTD 或 Stanford Cars）若不符，需把规则改写成以诊断量为准、粒度只作解释。
+- 参考文献目前是手写条目（`## References`），投稿前需换成 BibTeX（`refs.bib`）并核对卷期页码；DTD 条目（Cimpoi et al., 2014）已加入。
+- 第三个数据集 DTD 已并入（2026-12-22）：§4.2 Table 1 加 DTD 列、§4.5 加 Table 4c、§4.7 Table 5 加 DTD 行与提示词敏感性、§5.1–§5.3 已改写。§4.7.1 逐类解剖目前只有 CIFAR / Flowers 两个数据集，DTD 未做（`error_anatomy.py` 尚未支持 dtd）。
+- 下一步（若继续补实验）：10 seeds 以支持非参数检验；DTD 的逐类误差解剖；text-tower LoRA 消融；Stanford Cars 或 domain-shift 数据集。

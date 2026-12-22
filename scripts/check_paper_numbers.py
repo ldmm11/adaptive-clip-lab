@@ -40,7 +40,7 @@ def build_expectations():
     exp = []
 
     zero = load("zero_shot.csv")
-    for dataset, label in [("cifar100", "zero-shot CIFAR"), ("flowers102", "zero-shot Flowers")]:
+    for dataset, label in [("cifar100", "zero-shot CIFAR"), ("flowers102", "zero-shot Flowers"), ("dtd", "zero-shot DTD")]:
         rows = zero[zero.dataset == dataset]
         exp.append((f"{label} Top-1", rows.top1.mean() * PCT, (2,)))
         exp.append((f"{label} Top-5", rows.top5.mean() * PCT, (2,)))
@@ -48,7 +48,7 @@ def build_expectations():
     probe = load("linear_probe.csv")
     probe["shots"] = pd.to_numeric(probe["shots"], errors="coerce")
     probe16 = probe[probe.shots == 16]
-    for dataset, label in [("cifar100", "linear probe CIFAR"), ("flowers102", "linear probe Flowers")]:
+    for dataset, label in [("cifar100", "linear probe CIFAR"), ("flowers102", "linear probe Flowers"), ("dtd", "linear probe DTD")]:
         rows = probe16[probe16.dataset == dataset]
         exp.append((f"{label} Top-1", rows.top1.mean() * PCT, (2,)))
         exp.append((f"{label} Top-5", rows.top5.mean() * PCT, (2,)))
@@ -70,6 +70,21 @@ def build_expectations():
         ("LoRA 随机头 Flowers Top-5", mean_pct(flowers, "lora_flowers_random_val", "test_top5_at_best"), (2,)),
         ("LoRA 文本头冻结 Flowers Top-1", mean_pct(flowers, "lora_flowers_textF_val"), (2,)),
         ("LoRA 文本头冻结 Flowers Top-5", mean_pct(flowers, "lora_flowers_textF_val", "test_top5_at_best"), (2,)),
+    ]
+
+    dtd = load("validation_dtd.csv")
+    exp += [
+        ("CoOp DTD Top-1", mean_pct(dtd, "coop_dtd_val40"), (2,)),
+        ("CoOp DTD Top-5", mean_pct(dtd, "coop_dtd_val40", "test_top5_at_best"), (2,)),
+        ("CLIP-Adapter DTD Top-1", mean_pct(dtd, "clip_adapter_dtd_val50"), (2,)),
+        ("CLIP-Adapter DTD Top-5", mean_pct(dtd, "clip_adapter_dtd_val50", "test_top5_at_best"), (2,)),
+        ("LoRA 文本头冻结 DTD Top-1", mean_pct(dtd, "lora_dtd_textF_val"), (2,)),
+        ("LoRA 文本头冻结 DTD Top-5", mean_pct(dtd, "lora_dtd_textF_val", "test_top5_at_best"), (2,)),
+        ("LoRA 文本头 1e-4 DTD Top-1", mean_pct(dtd, "lora_dtd_textft1e4_val"), (2,)),
+        ("LoRA 文本头 1e-4 DTD Top-5", mean_pct(dtd, "lora_dtd_textft1e4_val", "test_top5_at_best"), (2,)),
+        ("LoRA 文本头 1e-2 DTD Top-1", mean_pct(dtd, "lora_dtd_textft1e2_val"), (2,)),
+        ("LoRA 随机头 DTD Top-1", mean_pct(dtd, "lora_dtd_random_val"), (2,)),
+        ("LoRA 随机头 DTD Top-5", mean_pct(dtd, "lora_dtd_random_val", "test_top5_at_best"), (2,)),
     ]
 
     head = load("head_val.csv")
@@ -102,7 +117,7 @@ def build_expectations():
         exp.append((f"{k}-shot Top-1", shots.loc[shots.shots == k, "top1"].mean() * PCT, (2,)))
 
     align = load("prototype_alignment.csv")
-    for dataset, label in [("cifar100", "CIFAR"), ("flowers102", "Flowers")]:
+    for dataset, label in [("cifar100", "CIFAR"), ("flowers102", "Flowers"), ("dtd", "DTD")]:
         row = align[align.dataset == dataset].iloc[0]
         exp.append((f"NCM {label} Top-1", float(row.ncm_top1), (2,)))
         exp.append((f"text NN sim {label}", float(row.text_nn_sim), (3,)))
@@ -125,9 +140,18 @@ def build_expectations():
     exp.append(("随机头 CIFAR 最高 seed", rnd.max(), (2,)))
 
     sep = load("text_separability.csv")
-    for dataset, label in [("cifar100", "CIFAR"), ("flowers102", "Flowers")]:
+    for dataset, label in [("cifar100", "CIFAR"), ("flowers102", "Flowers"), ("dtd", "DTD")]:
         row = sep[sep.dataset == dataset].iloc[0]
         exp.append((f"近似重名比例 {label}", float(row["frac_nn_gt_0.9"]) * PCT, (1,)))
+
+    # 提示词敏感性（prompt_sensitivity.csv）
+    ps = load("prompt_sensitivity.csv")
+    for dataset, label in [("cifar100", "CIFAR"), ("flowers102", "Flowers"), ("dtd", "DTD")]:
+        ens = ps[(ps.dataset == dataset) & (ps.kind == "ensemble")].iloc[0]
+        exp.append((f"generic 集成 zero-shot {label}", float(ens.zero_shot_top1), (2,)))
+    spec = ps[(ps.kind == "specific")].groupby("dataset")["zero_shot_top1"].max()
+    exp.append(("Flowers 最好专用模板 zero-shot", float(spec["flowers102"]), (2,)))
+    exp.append(("DTD 最好专用模板 zero-shot", float(spec["dtd"]), (2,)))
 
     return exp
 
@@ -154,6 +178,23 @@ def build_deltas(values):
         ("NCM − zero-shot（Flowers）", v["NCM Flowers Top-1"] - v["zero-shot Flowers Top-1"], (2,)),
         ("文本头 1e-4 − CLIP-Adapter（CIFAR）", v["文本头 1e-4 CIFAR Top-1"] - v["CLIP-Adapter CIFAR Top-1"], (2,)),
         ("Flowers 文本头微调增益", v["文本头 1e-4 Flowers Top-1"] - v["LoRA 文本头冻结 Flowers Top-1"], (2,)),
+        ("随机头 − 冻结文本头（DTD）", v["LoRA 随机头 DTD Top-1"] - v["LoRA 文本头冻结 DTD Top-1"], (2,)),
+        ("随机头 − 文本头 1e-4（DTD）", v["LoRA 随机头 DTD Top-1"] - v["LoRA 文本头 1e-4 DTD Top-1"], (2,)),
+        ("文本头 1e-4 − 冻结（DTD）", v["LoRA 文本头 1e-4 DTD Top-1"] - v["LoRA 文本头冻结 DTD Top-1"], (2,)),
+        ("文本头 1e-2 − 冻结（DTD）", v["LoRA 文本头 1e-2 DTD Top-1"] - v["LoRA 文本头冻结 DTD Top-1"], (2,)),
+        ("LoRA 随机头 − CLIP-Adapter（DTD）", v["LoRA 随机头 DTD Top-1"] - v["CLIP-Adapter DTD Top-1"], (2,)),
+        ("LoRA 文本头冻结 − CLIP-Adapter（DTD）", v["LoRA 文本头冻结 DTD Top-1"] - v["CLIP-Adapter DTD Top-1"], (2,)),
+        ("LoRA 文本头 1e-4 − CLIP-Adapter（DTD）", v["LoRA 文本头 1e-4 DTD Top-1"] - v["CLIP-Adapter DTD Top-1"], (2,)),
+        ("线性头 − zero-shot（DTD）", v["linear probe DTD Top-1"] - v["zero-shot DTD Top-1"], (2, 1)),
+        ("NCM − zero-shot（DTD）", v["NCM DTD Top-1"] - v["zero-shot DTD Top-1"], (2,)),
+        ("NCM − generic 集成（CIFAR）", v["NCM CIFAR Top-1"] - v["generic 集成 zero-shot CIFAR"], (2,)),
+        ("NCM − 最好专用模板（Flowers）", v["NCM Flowers Top-1"] - v["Flowers 最好专用模板 zero-shot"], (2,)),
+        ("NCM − 最好专用模板（DTD）", v["NCM DTD Top-1"] - v["DTD 最好专用模板 zero-shot"], (2,)),
+        ("DTD 专用模板增益", v["DTD 最好专用模板 zero-shot"] - v["zero-shot DTD Top-1"], (2,)),
+        ("Flowers 专用模板增益", v["Flowers 最好专用模板 zero-shot"] - v["zero-shot Flowers Top-1"], (2,)),
+        ("generic 集成增益 CIFAR", v["generic 集成 zero-shot CIFAR"] - v["zero-shot CIFAR Top-1"], (2,)),
+        ("generic 集成增益 Flowers", v["generic 集成 zero-shot Flowers"] - v["zero-shot Flowers Top-1"], (2,)),
+        ("generic 集成增益 DTD", v["generic 集成 zero-shot DTD"] - v["zero-shot DTD Top-1"], (2,)),
     ]
 
 
