@@ -592,6 +592,87 @@ python scripts/plot_data_efficiency.py   # 重新生成 reports/figures/data_eff
 3. **CIFAR 上方向相反且很小**：整体 Δ=−0.57，只有少量类（如 crocodile、leopard）出现「数据略胜类名」。
 4. 因此 §4.7 的解释应是「类名与图像结构整体不匹配」，而不是「部分类名撞车」。这条分析**尚未并入 `P1_draft.md`**（避免与 DTD 分支的 §4.7 编辑冲突），待 DTD 结果落地后一起合并。
 
+#### 第三个数据集 DTD（纹理，47 类）（2026-12-22）
+
+目的：按交接文档 §13 的建议，先在 §6.7 诊断框架下量 NCM vs zero-shot，再决定是否跑全套。DTD 既不是粗粒度物体（CIFAR）也不是细粒度花种（Flowers），而是 47 个纹理描述词（banded / striped / …），用来检验「NCM − zero-shot → 头选择」是否只是 CIFAR/Flowers 两点的巧合。
+
+数据与准备：
+- 来源：`tanganke/dtd`（HF 镜像 parquet，train 3,760 = 官方 train+val，80/类；test 1,880 = 官方 test，40/类），下载到 `data/dtd_raw/{train,test}.parquet`（已 `.gitignore`）。
+- `scripts/prepare_dtd.py` → `data/dtd/{train,test}.parquet` + `classes.json`（`img`/`fine_label` 列，与 CIFAR/Flowers 同构）。
+- 特征缓存 `experiments/features/dtd_{train,test}_ViT-B-32.pt`（由 `prototype_alignment.py` 首次生成）。
+- 协议同 CIFAR：16 train + 16 val / 类（752 / 752），val 选轮、测试只评一次、5 seeds。
+
+```powershell
+# 零样本与线性探针
+python scripts/run_zero_shot.py --pretrained weights/open_clip_pytorch_model.bin --dataset dtd --classes-json data/dtd/classes.json --parquet data/dtd/test.parquet
+python scripts/run_linear_probe.py --dataset dtd --data-root data/dtd --classes-json data/dtd/classes.json --shots 16 --seeds 0,1,2,3,4
+python scripts/run_linear_probe.py --dataset dtd --data-root data/dtd --classes-json data/dtd/classes.json --shots 0
+# 诊断（text_separability.py / prototype_alignment.py 的 DATASETS 已加入 dtd）
+python scripts/text_separability.py
+python scripts/prototype_alignment.py
+# 全套 val 协议（LoRA 4 个头配置 + CoOp 20/40ep + CLIP-Adapter 20/50ep，共 40 run，按 (tag, seed) 续跑）
+python scripts/run_dtd_val.py
+# 统计、提示词敏感性
+python scripts/summarize_ci.py
+python scripts/paired_tests.py
+python scripts/prompt_sensitivity.py
+```
+
+诊断（先于全套实验）：
+
+| 诊断量 | 值 |
+|---|---:|
+| 文本最近邻相似度（均值） | 0.8013 |
+| 最近邻相似度 > 0.9 的类占比 | 4.26% |
+| 图像类均值最近邻相似度 | 0.8635 |
+| zero-shot（标准模板） | 50.85 |
+| NCM（16 张图类均值，5 seeds） | 68.53 ± 0.45 |
+| NCM − zero-shot | **+17.68** |
+| 16-shot linear probe | 69.50 ± 0.62（full 76.97） |
+
+主结果（5 seeds，val 协议，Top-1 %）：
+
+| 方法 | Top-1 | Top-5 | 可训练参数 | 选中预算 / epoch |
+|---|---:|---:|---:|---|
+| zero-shot | 50.85 | 80.96 | 0 | — |
+| linear probe（16-shot） | 69.50 ± 0.62 | 92.38 | 24,111 | — |
+| CoOp | 69.33 ± 0.77 | 92.89 | 8,192 | 40ep（val 69.47 > 20ep 69.20） |
+| CLIP-Adapter | 73.00 ± 0.92 | 94.04 | 131,712 | 50ep（val 72.36 > 20ep 71.92） |
+| LoRA + 文本头冻结 | 71.06 ± 0.86 | 93.16 | 884,736 | 10ep |
+| LoRA + 文本头 1e-4 | 72.79 ± 0.85 | 94.20 | 908,847 | 10ep |
+| LoRA + 文本头 1e-2 | 71.34 ± 0.83 | 92.27 | 908,847 | 10ep |
+| LoRA + 随机头 | **73.59 ± 1.09** | **94.42** | 908,847 | 10ep |
+
+关键配对检验（同 seed，bootstrap 20,000）：
+
+| 对比 | 差值 | 95% CI | p(t) | 结论 |
+|---|---:|---|---:|---|
+| 随机头 − 文本头冻结 | +2.52 | [+1.36, +4.00] | 0.0274 | 显著 |
+| 随机头 − 文本头 1e-4 | +0.80 | [−0.06, +1.95] | 0.2615 | 不显著（打平） |
+| 随机头 − 文本头 1e-2 | +2.25 | [+1.01, +3.29] | 0.0249 | 显著 |
+| 文本头 1e-4 − 文本头冻结 | +1.73 | [+1.29, +2.16] | 0.0027 | 显著 |
+| 文本头 1e-2 − 文本头冻结 | +0.28 | [−0.79, +1.57] | 0.7042 | 不显著 |
+| LoRA 随机头 − CLIP-Adapter | +0.59 | [−0.63, +1.84] | 0.4663 | 不显著（打平） |
+| LoRA 文本头冻结 − CLIP-Adapter | −1.94 | [−2.53, −1.10] | 0.0094 | Adapter 显著更好 |
+| LoRA 文本头 1e-4 − CLIP-Adapter | −0.21 | [−0.93, +0.85] | 0.7123 | 不显著（打平） |
+| CoOp − linear probe | −0.17 | [−0.62, +0.18] | 0.4991 | 不显著（打平） |
+
+提示词敏感性（`prompt_sensitivity.csv`，同一份缓存测试特征）：
+
+| 模板 | CIFAR-100 | Flowers102 | DTD |
+|---|---:|---:|---:|
+| `a photo of a {c}.`（论文标准模板） | 75.75 | 70.40 | 50.85 |
+| 单模板最好 | 75.75 | 71.85（`…, a type of flower.`） | 55.80（`a {c} texture.`） |
+| generic 7 模板集成 | 76.11 | 70.95 | 52.77 |
+
+结论：
+1. **诊断方向成立**：NCM 68.53 比 zero-shot 50.85 高 17.68，预测「任务特定头更好」；实测随机头 73.59 比冻结文本头 71.06 高 2.52（显著），冻结文本头也低于 CLIP-Adapter 1.94。
+2. **但 DTD 是中间情形，不是 Flowers 的复制**：文本头 1e-4 把冻结文本头拉高 1.73，与随机头打平（+0.80，n.s.）。「必须换随机头」在 DTD 上不成立，应表述为「冻结文本头明显落后；小步微调后可与任务特定头持平」。
+3. **「视觉 LoRA 是共同成分」在 DTD 上不成立**：LoRA 随机头与 CLIP-Adapter 打平（+0.59，n.s.），LoRA 文本头冻结还显著低于 CLIP-Adapter。LoRA 的优势是数据集相关的，不是普遍的。
+4. **文本头学习率「开关」效应是 CIFAR 特有**：DTD 上 1e-2 没有崩（71.34 vs 冻结 71.06，n.s.），与 Flowers（93.62 vs 91.42，+2.20）一样是「微调有用、大步不崩」。
+5. **提示词敏感性**：DTD 类名是形容词，标准模板语法不自然，换 `a {c} texture.` 零样本 +4.95；但即使取最好模板，NCM − zero-shot 仍为 +12.73（68.53 − 55.80），诊断结论不变。三个数据集的零样本都在 ±1 左右浮动（CIFAR 集成 +0.36、Flowers 最好模板 +1.45），说明单一模板的零样本是保守参照，但不会改变头选择的排序。
+6. 合并到论文时：§4.7 要把「粒度」降为相关变量，主规则写成诊断量；§4.2 的「LoRA 是共同成分」和 §4.5 的「学习率是开关」需要加上 DTD 的反例限定。
+
 ---
 
 ## 5. 关键结论（当前可写进论文的版本）

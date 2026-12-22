@@ -1,6 +1,6 @@
 # 95% 置信区间（按 seed，t 分布）
 
-- 数据来源：validation_cifar.csv, validation_flowers.csv、linear_probe.csv、zero_shot.csv
+- 数据来源：validation_cifar.csv, validation_flowers.csv, validation_dtd.csv、linear_probe.csv、zero_shot.csv
 - 统计：mean ± t(0.975, n-1) · s/√n，单位为百分点
 
 | 数据集 | 方法 | n | Top-1 | 95% CI | 逐 seed |
@@ -10,7 +10,17 @@
 | cifar100 | coop_cifar_val | 5 | 76.02 ± 0.80 | ±0.99 | 76.39 76.97 74.98 76.33 75.43 |
 | cifar100 | coop_cifar_val50 | 3 | 75.44 ± 0.59 | ±1.48 | 75.73 75.84 74.76 |
 | cifar100 | linear_probe | 5 | 74.77 ± 0.27 | ±0.33 | 74.37 74.62 74.98 74.96 74.91 |
+| cifar100 | lora_abl_a32_val | 5 | 81.61 ± 0.18 | ±0.22 | 81.79 81.38 81.54 81.79 81.53 |
+| cifar100 | lora_abl_a8_val | 5 | 80.96 ± 0.25 | ±0.30 | 81.28 81.02 80.60 81.00 80.90 |
+| cifar100 | lora_abl_mlp_val | 5 | 81.10 ± 0.09 | ±0.11 | 81.18 81.14 81.11 81.10 80.95 |
+| cifar100 | lora_abl_outproj_val | 5 | 79.77 ± 0.68 | ±0.85 | 80.34 79.22 80.24 80.21 78.86 |
+| cifar100 | lora_abl_r16_val | 5 | 81.74 ± 0.22 | ±0.27 | 81.80 81.42 81.67 82.01 81.79 |
+| cifar100 | lora_abl_r2_val | 5 | 80.53 ± 0.45 | ±0.56 | 81.08 80.04 80.14 80.87 80.51 |
+| cifar100 | lora_abl_r4_val | 5 | 80.84 ± 0.22 | ±0.27 | 80.99 80.62 80.63 81.12 80.83 |
 | cifar100 | lora_cifar_textF_val | 5 | 81.30 ± 0.13 | ±0.16 | 81.43 81.14 81.25 81.43 81.26 |
+| cifar100 | lora_head_random_val | 5 | 79.43 ± 0.23 | ±0.29 | 79.19 79.43 79.39 79.34 79.81 |
+| cifar100 | lora_head_textft1e2_val | 5 | 77.57 ± 0.66 | ±0.82 | 77.56 78.03 78.32 76.61 77.34 |
+| cifar100 | lora_head_textft1e4_val | 5 | 82.05 ± 0.24 | ±0.30 | 82.04 81.69 82.37 82.13 82.02 |
 | cifar100 | zero_shot | 1 | 75.75 ± 0.00 | ±0.00 | 75.75 |
 | flowers102 | clip_adapter_flowers_val | 3 | 93.55 ± 0.09 | ±0.22 | 93.46 93.56 93.64 |
 | flowers102 | clip_adapter_flowers_val50 | 5 | 93.79 ± 0.13 | ±0.16 | 93.84 93.89 93.92 93.66 93.66 |
@@ -19,4 +29,15 @@
 | flowers102 | linear_probe | 5 | 92.26 ± 0.11 | ±0.13 | 92.28 92.31 92.36 92.08 92.26 |
 | flowers102 | lora_flowers_random_val | 5 | 96.61 ± 0.19 | ±0.24 | 96.44 96.63 96.93 96.58 96.49 |
 | flowers102 | lora_flowers_textF_val | 5 | 91.42 ± 0.33 | ±0.41 | 91.59 91.80 91.22 91.53 90.97 |
+| flowers102 | lora_flowers_textft1e4_val | 5 | 93.62 ± 0.17 | ±0.21 | 93.76 93.85 93.46 93.53 93.51 |
 | flowers102 | zero_shot | 1 | 70.40 ± 0.00 | ±0.00 | 70.40 |
+| dtd | clip_adapter_dtd_val20 | 5 | 72.88 ± 0.75 | ±0.93 | 73.72 71.86 72.50 72.87 73.46 |
+| dtd | clip_adapter_dtd_val50 | 5 | 73.00 ± 0.92 | ±1.14 | 73.88 71.76 73.14 72.39 73.83 |
+| dtd | coop_dtd_val20 | 5 | 67.66 ± 0.75 | ±0.93 | 68.83 67.07 67.13 67.29 67.98 |
+| dtd | coop_dtd_val40 | 5 | 69.33 ± 0.77 | ±0.96 | 69.84 68.88 68.88 68.62 70.43 |
+| dtd | linear_probe | 5 | 69.50 ± 0.62 | ±0.77 | 69.63 69.84 68.72 69.04 70.27 |
+| dtd | lora_dtd_random_val | 5 | 73.59 ± 1.09 | ±1.35 | 73.72 73.94 71.81 74.79 73.67 |
+| dtd | lora_dtd_textF_val | 5 | 71.06 ± 0.86 | ±1.07 | 71.54 71.38 71.12 69.57 71.70 |
+| dtd | lora_dtd_textft1e2_val | 5 | 71.34 ± 0.83 | ±1.03 | 71.54 70.05 71.86 72.18 71.06 |
+| dtd | lora_dtd_textft1e4_val | 5 | 72.79 ± 0.85 | ±1.05 | 73.62 73.62 72.23 71.70 72.77 |
+| dtd | zero_shot | 1 | 50.85 ± 0.00 | ±0.00 | 50.85 |

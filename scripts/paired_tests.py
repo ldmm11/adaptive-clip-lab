@@ -18,7 +18,7 @@ import pandas as pd
 from scipy import stats as sps
 
 T_CRIT_975 = {2: 12.706, 3: 4.303, 4: 3.182, 5: 2.776, 6: 2.571, 7: 2.447, 8: 2.365}
-DATASET_ORDER = {"cifar100": 0, "flowers102": 1}
+DATASET_ORDER = {"cifar100": 0, "flowers102": 1, "dtd": 2}
 N_BOOT = 20000
 
 
@@ -42,7 +42,7 @@ def load_results(validation_paths, linear_path):
         df = pd.read_csv(linear_path)
         df = df[
             (df["shots"].astype(str) == "16")
-            & df["dataset"].isin(["cifar100", "flowers102"])
+            & df["dataset"].isin(["cifar100", "flowers102", "dtd"])
         ]
         frames.append(
             pd.DataFrame(
@@ -94,6 +94,7 @@ def main():
         default=[
             "experiments/results/validation_cifar.csv",
             "experiments/results/validation_flowers.csv",
+            "experiments/results/validation_dtd.csv",
         ],
     )
     parser.add_argument("--linear", default="experiments/results/linear_probe.csv")

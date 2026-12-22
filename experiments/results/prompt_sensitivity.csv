@@ -1,0 +1,28 @@
+dataset,template,kind,zero_shot_top1
+cifar100,a photo of a {c}.,generic,75.75
+cifar100,a photo of the {c}.,generic,74.68
+cifar100,a close-up photo of a {c}.,generic,74.71
+cifar100,a good photo of a {c}.,generic,75.4
+cifar100,a blurry photo of a {c}.,generic,75.33
+cifar100,a photo of a small {c}.,generic,75.42
+cifar100,a photo of a large {c}.,generic,74.47
+cifar100,"ENSEMBLE(generic, mean)",ensemble,76.11
+flowers102,a photo of a {c}.,generic,70.4
+flowers102,a photo of the {c}.,generic,70.99
+flowers102,a close-up photo of a {c}.,generic,71.18
+flowers102,a good photo of a {c}.,generic,71.34
+flowers102,a blurry photo of a {c}.,generic,67.73
+flowers102,a photo of a small {c}.,generic,69.36
+flowers102,a photo of a large {c}.,generic,69.75
+flowers102,"a photo of a {c}, a type of flower.",specific,71.85
+flowers102,"ENSEMBLE(generic, mean)",ensemble,70.95
+dtd,a photo of a {c}.,generic,50.85
+dtd,a photo of the {c}.,generic,50.96
+dtd,a close-up photo of a {c}.,generic,53.09
+dtd,a good photo of a {c}.,generic,52.18
+dtd,a blurry photo of a {c}.,generic,51.81
+dtd,a photo of a small {c}.,generic,50.21
+dtd,a photo of a large {c}.,generic,49.41
+dtd,a {c} texture.,specific,55.8
+dtd,a photo of a {c} texture.,specific,54.41
+dtd,"ENSEMBLE(generic, mean)",ensemble,52.77

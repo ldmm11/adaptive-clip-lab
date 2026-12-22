@@ -17,7 +17,7 @@ import pandas as pd
 
 # 双侧 95%，df = n - 1
 T_CRIT = {2: 12.706, 3: 4.303, 4: 3.182, 5: 2.776, 6: 2.571, 7: 2.447, 8: 2.365}
-DATASET_ORDER = {"cifar100": 0, "flowers102": 1}
+DATASET_ORDER = {"cifar100": 0, "flowers102": 1, "dtd": 2}
 
 
 def collect(validation_paths, linear_path, zero_path):
@@ -39,7 +39,7 @@ def collect(validation_paths, linear_path, zero_path):
     if Path(linear_path).exists():
         df = pd.read_csv(linear_path)
         # shots 列混了 "full" 和 "16"，按字符串比较
-        df = df[(df["shots"].astype(str) == "16") & df["dataset"].isin(["cifar100", "flowers102"])]
+        df = df[(df["shots"].astype(str) == "16") & df["dataset"].isin(["cifar100", "flowers102", "dtd"])]
         frames.append(
             pd.DataFrame(
                 {
@@ -52,7 +52,7 @@ def collect(validation_paths, linear_path, zero_path):
         )
     if Path(zero_path).exists():
         df = pd.read_csv(zero_path)
-        df = df[df["dataset"].isin(["cifar100", "flowers102"])]
+        df = df[df["dataset"].isin(["cifar100", "flowers102", "dtd"])]
         if "shots" in df:
             df = df[df["shots"] == 0]
         frames.append(
@@ -100,6 +100,7 @@ def main():
         default=[
             "experiments/results/validation_cifar.csv",
             "experiments/results/validation_flowers.csv",
+            "experiments/results/validation_dtd.csv",
         ],
     )
     parser.add_argument("--linear", default="experiments/results/linear_probe.csv")
