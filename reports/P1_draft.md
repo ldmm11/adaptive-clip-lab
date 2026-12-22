@@ -330,6 +330,8 @@ We asked when a language-initialized classifier helps in few-shot CLIP adaptatio
 
 ## References
 
+> 投稿用 BibTeX 条目见 `reports/refs.bib`（13 条，键名为「第一作者 + 年份」；`zhou2022coop` / `zhou2022cocoop` 分别对应下面的 2022a / 2022b）。卷期页码已联网核对；无法确认页码的条目只保留 DOI。下面保留人读版本，投稿时按会议模板换 `\cite{}`。
+
 - Cimpoi, M., Maji, S., Kokkinos, I., Mohamed, S., Vedaldi, A. (2014). Describing textures in the wild. *CVPR*.
 - Gao, P., Geng, S., Zhang, R., Ma, T., Fang, R., Zhang, Y., Li, H., Qiao, Y. (2024). CLIP-Adapter: Better vision-language models with feature adapters. *International Journal of Computer Vision*.
 - Houlsby, N., Giurgiu, A., Jastrzebski, S., Morrone, B., De Laroussilhe, Q., Gesmundo, A., Attariyan, M., Gelly, S. (2019). Parameter-efficient transfer learning for NLP. *ICML*.
@@ -352,6 +354,6 @@ We asked when a language-initialized classifier helps in few-shot CLIP adaptatio
 - Fig. 2 已在 2026-12-22 用 val 协议重跑（`shots_val.csv`），§4.6 已同步，旧 5 轮数字不再引用；Fig. 3 已改为三面板（CIFAR / Flowers / DTD，`plot_pareto_cross_dataset.py`）。
 - §3.4 的“baselines 的预算也用 val 选”已在 §4.1 给出对应数字（CoOp 20/40ep、Adapter 20/50ep）；数字来自 5 seeds 的选定预算，备选预算只有 3 seeds。
 - 若补 text-tower LoRA 消融，§3.2 的“不适配文本塔”需要改成“默认不适配，附录给出对照”。
-- 参考文献目前是手写条目（`## References`），投稿前需换成 BibTeX（`refs.bib`）并核对卷期页码；DTD 条目（Cimpoi et al., 2014）已加入。
+- 参考文献：`reports/refs.bib` 已建（13 条，与正文 (Author, Year) 一一对应），卷期页码已核对（CLIP-Adapter 是 IJCV 132(2):581–595，不是 arXiv 页码）；正文 `## References` 仍是人读版本，投稿时改用 `\cite{}`。
 - 第三个数据集 DTD 已并入（2026-12-22）：§4.2 Table 1 加 DTD 列、§4.5 加 Table 4c、§4.7 Table 5 加 DTD 行与提示词敏感性、§4.7.1 逐类解剖加 DTD 面板（ρ=−0.014, p=0.93；高歧义 6 类 Δ=+22.58 vs 其余 +16.96）、§5.1–§5.3 已改写。
 - 下一步（若继续补实验）：10 seeds 以支持非参数检验；text-tower LoRA 消融；Stanford Cars 或 domain-shift 数据集。
