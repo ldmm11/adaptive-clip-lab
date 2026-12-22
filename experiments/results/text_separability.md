@@ -7,6 +7,7 @@
 |---|---:|---:|---:|---:|---:|---:|
 | cifar100 | 100 | 0.6921 | 0.8400 | 0.9367 | 0.1600 | 2.00% |
 | flowers102 | 102 | 0.5756 | 0.7703 | 0.9756 | 0.2297 | 7.84% |
+| dtd | 47 | 0.6961 | 0.8013 | 0.9007 | 0.1987 | 4.26% |
 
 ## cifar100 最相似的 5 对类名
 
@@ -23,3 +24,11 @@
 - `tree mallow ~ mallow`：0.9286
 - `water lily ~ lotus`：0.9127
 - `pelargonium ~ geranium`：0.8977
+
+## dtd 最相似的 5 对类名
+
+- `spiralled ~ swirly`：0.9007
+- `dotted ~ polka-dotted`：0.8823
+- `pitted ~ potholed`：0.8454
+- `braided ~ woven`：0.8425
+- `flecked ~ pitted`：0.8350

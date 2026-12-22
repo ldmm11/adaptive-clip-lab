@@ -1,3 +1,4 @@
 model,dataset,n_classes,zero_shot_top1,ncm_top1,ncm_std,text_image_alignment,text_nn_sim,image_nn_sim
 ViT-B-32,cifar100,100,75.75,75.18,0.34,0.3348,0.84,0.8806
 ViT-B-32,flowers102,102,70.4,93.63,0.11,0.3515,0.7703,0.8999
+ViT-B-32,dtd,47,50.85,68.53,0.45,0.3438,0.8013,0.8635

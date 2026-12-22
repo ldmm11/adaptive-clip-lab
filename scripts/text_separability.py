@@ -32,6 +32,7 @@ from run_linear_probe import get_classes  # noqa: E402
 DATASETS = [
     ("cifar100", ""),
     ("flowers102", "data/flowers102/classes.json"),
+    ("dtd", "data/dtd/classes.json"),
 ]
 
 

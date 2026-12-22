@@ -33,6 +33,7 @@ from run_linear_probe import few_shot_split_indices, get_classes, get_features  
 DATASETS = [
     ("cifar100", "data/cifar100", ""),
     ("flowers102", "data/flowers102", "data/flowers102/classes.json"),
+    ("dtd", "data/dtd", "data/dtd/classes.json"),
 ]
 SEEDS = [0, 1, 2, 3, 4]
 
