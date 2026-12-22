@@ -153,6 +153,16 @@ def build_expectations():
     exp.append(("Flowers 最好专用模板 zero-shot", float(spec["flowers102"]), (2,)))
     exp.append(("DTD 最好专用模板 zero-shot", float(spec["dtd"]), (2,)))
 
+    # 诊断量随 shots 变化（diagnostic_shots.csv，每类 shots 张的 NCM − zero-shot 均值）
+    dsh = load("diagnostic_shots.csv")
+    for dataset, label in [("cifar100", "CIFAR"), ("flowers102", "Flowers"), ("dtd", "DTD")]:
+        sub = dsh[dsh.dataset == dataset]
+        for k in (1, 2, 4, 8, 16):
+            exp.append((f"{k}-shot NCM − zero-shot {label}", float(sub.loc[sub.shots == k, "delta"].mean()), (2,)))
+        at4 = sub.loc[sub.shots == 4]
+        exp.append((f"4-shot Δ 最低 seed {label}", float(at4.delta.min()), (2,)))
+        exp.append((f"4-shot Δ 最高 seed {label}", float(at4.delta.max()), (2,)))
+
     return exp
 
 

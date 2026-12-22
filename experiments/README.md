@@ -681,7 +681,32 @@ python scripts/prompt_sensitivity.py
 |---|---:|---:|---:|---|---:|---:|---:|
 | DTD | 50.85 | 68.53 | **+17.68** | −0.014（p=0.93） | 6 | +22.58 | **+16.96** |
 
-结论：与 Flowers 同型——Δ 与「类名有多像」无关（ρ≈0，p=0.93），去掉名字最相似的 6 类后其余 41 类仍平均 +16.96，说明 DTD 上「16 张图胜过类名」也是整体现象，而不是个别近义词（如 banded / striped）造成的。已写入 `P1_draft.md` §4.7.1 与 Figure 4 说明，`check_paper_numbers.py` 已纳入 DTD 的 ρ、p 与两个 Δ。
+结论：与 Flowers 同型——Δ 与「类名有多像」无关（ρ≈0，p=0.93），去掉名字最相似的 6 类后其余 41 类仍平均 +16.96，说明 DTD 上「16 张图胜过类名」也是整体现象，而不是个别近义词（如 banded / striped）造成的。已写入 `P1_draft.md` §4.7.1 与 Figure 5 说明，`check_paper_numbers.py` 已纳入 DTD 的 ρ、p 与两个 Δ。
+
+---
+
+#### 诊断量随每类样本数的变化（diagnostic shots，2026-12-22）
+
+问题：诊断量 NCM − zero-shot 需要 16 张/类吗？只读缓存特征（CPU，另一会话占用 GPU 时也能跑），同 5 seeds 的 `few_shot_split_indices`，shots ∈ {1,2,4,8,16}。
+
+```powershell
+python scripts/diagnostic_shots.py        # → experiments/results/diagnostic_shots.csv
+python scripts/plot_diagnostic_shots.py   # → reports/figures/diagnostic_shots.{png,pdf}
+```
+
+| shots/类 | CIFAR-100 Δ | Flowers102 Δ | DTD Δ |
+|---:|---:|---:|---:|
+| 1 | −32.88 | −2.20 | −11.45 |
+| 2 | −20.47 | +11.82 | +1.04（4/5 seed 为正） |
+| 4 | −10.82 | +19.09 | +10.54 |
+| 8 | −4.45 | +21.73 | +14.94 |
+| 16 | −0.57 | +23.23 | +17.68（与 Table 5 完全一致） |
+
+结论：
+1. **1 张/类不够**：三个数据集 Δ 全为负，无法区分两类情形（Flowers 1-shot 68.20 < 70.40，DTD 1-shot 39.40 < 50.85）。
+2. **4 张/类开始符号稳定**：5/5 seed 同号且幅度明确（DTD +8.19 ~ +12.02，Flowers +18.10 ~ +19.94，CIFAR −11.84 ~ −10.01）；2 张/类时 DTD 处于临界（+1.04，1 个 seed 为负）。
+3. 实用结论：诊断的成本可以从 16 张/类降到约 4 张/类（四分之一预算），仍是 training-free；16-shot 行复现 Table 5。
+4. 已写入 `P1_draft.md` §4.7 第 6 点、Figure 4（原逐类解剖图顺延为 Figure 5）与 §5.1 末句；`check_paper_numbers.py` 已纳入 15 个 Δ 与 4-shot 的 seed 区间（145 项）。
 
 ---
 
