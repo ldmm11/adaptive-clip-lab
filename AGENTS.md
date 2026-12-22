@@ -93,6 +93,7 @@ python scripts/per_seed_table.py        # 逐 seed Top-1 表（论文附录 A）
 | `prompt_sensitivity.py` | 三个数据集的零样本提示词敏感性（通用模板 / 专用模板 / generic 集成），只读缓存特征 → `prompt_sensitivity.csv` |
 | `error_anatomy.py` | 逐类统计 zero-shot 与 NCM 的准确率差、与文本最近邻相似度的 Spearman 相关，判断类名失效是否集中在近似重名类 |
 | `per_seed_table.py` | 从结果 CSV 输出三个数据集的逐 seed Top-1 表（Markdown），供论文附录 A 使用；不做任何选择，只做展示 |
+| `run_text_lora_val.py` | 文本塔 LoRA 消融驱动：`texttower`（只调文本塔）与 `dual_text`（视觉+文本塔）× 三数据集 × 5 seeds，val 协议，按 (tag, seed) 续跑；`run_lora.py --text-lora/--no-visual-lora` 提供底层开关 |
 
 ### 结果 CSV 约定
 

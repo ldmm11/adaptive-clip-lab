@@ -65,6 +65,16 @@ class LoRALinear(nn.Module):
         lora = self.dropout(x) @ self.lora_A.t() @ self.lora_B.t()
         return out + self.scaling * lora
 
+    # open_clip 的文本塔会用 mlp.c_fc.weight.dtype 推断 autocast 的 cast dtype，
+    # 包成 LoRALinear 后要显式转发 weight / bias，否则 encode_text 会 AttributeError。
+    @property
+    def weight(self):
+        return self.base.weight
+
+    @property
+    def bias(self):
+        return self.base.bias
+
 
 class CosineHead(nn.Module):
     """用文本原型初始化的余弦分类头，scale 对齐 zero-shot 的 100.0。"""
@@ -79,6 +89,25 @@ class CosineHead(nn.Module):
         feats = F.normalize(feats, dim=-1)
         weight = F.normalize(self.weight, dim=-1)
         return self.scale * (feats @ weight.t()) + self.bias
+
+
+class DynamicTextHead(nn.Module):
+    """文本原型头，每次前向都从「当前」文本塔重新计算原型。
+
+    一旦文本塔可训练（注入了 LoRA），原型就不再是常量，不能在训练开始前算好缓存——
+    那是冻结文本塔才成立的做法。模型用 object.__setattr__ 挂成普通属性，否则
+    nn.Module 会把它注册成子模块，head.parameters() 会把整个 CLIP 重复算一遍。
+    """
+
+    def __init__(self, model, tokens, scale=100.0):
+        super().__init__()
+        object.__setattr__(self, "_model", model)
+        self.register_buffer("tokens", tokens)
+        self.register_buffer("scale", torch.tensor(float(scale)))
+
+    def forward(self, feats):
+        text_feats = F.normalize(self._model.encode_text(self.tokens), dim=-1)
+        return self.scale * (F.normalize(feats, dim=-1) @ text_feats.t())
 
 
 def inject_lora(module, targets, r, alpha, dropout, prefix=""):
@@ -110,11 +139,18 @@ def build_model(args, device):
     # 先冻结全部参数，再注入 LoRA；只有 LoRA 参数 requires_grad=True
     for p in model.parameters():
         p.requires_grad = False
-    replaced = inject_lora(
-        model.visual, set(args.targets), args.r, args.alpha, args.dropout
-    )
+    replaced = 0
+    if not getattr(args, "no_visual_lora", False):
+        replaced = inject_lora(
+            model.visual, set(args.targets), args.r, args.alpha, args.dropout
+        )
+        print(f"Injected LoRA into {replaced} visual linear layers: {args.targets}")
     model.to(device)
-    print(f"Injected LoRA into {replaced} linear layers: {args.targets}")
+    if getattr(args, "text_lora", False):
+        text_replaced = inject_lora(
+            model.transformer, set(args.targets), args.r, args.alpha, args.dropout
+        )
+        print(f"Injected LoRA into {text_replaced} text-tower linear layers")
     return model, preprocess
 
 
@@ -159,8 +195,12 @@ def build_head(args, model, device):
         f"a photo of a {name.replace('_', ' ')}."
         for name in classes
     ]
-    with torch.no_grad():
+    if getattr(args, "text_lora", False):
+        # 文本塔可训练：原型每次前向重算，头本身不持有权重（等价于「文本头冻结」）
         tokens = tokenizer(prompts).to(device)
+        return DynamicTextHead(model, tokens, scale=args.head_scale).to(device)
+
+    with torch.no_grad():
         text_feats = model.encode_text(tokens)
         text_feats = text_feats / text_feats.norm(dim=-1, keepdim=True).clamp_min(1e-6)
 
@@ -517,6 +557,16 @@ def parse_args():
     )
     parser.add_argument(
         "--freeze-head", action="store_true", help="冻结分类头，只训练 LoRA"
+    )
+    parser.add_argument(
+        "--text-lora",
+        action="store_true",
+        help="同时给文本塔注入 LoRA（此时文本原型每次前向重算，头不持有权重）",
+    )
+    parser.add_argument(
+        "--no-visual-lora",
+        action="store_true",
+        help="不注入视觉 LoRA，只保留文本塔 LoRA（配合 --text-lora 做「只调文本塔」）",
     )
     parser.add_argument(
         "--head-scale", type=float, default=100.0, help="文本头的 logit scale"
