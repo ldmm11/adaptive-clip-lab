@@ -1,8 +1,51 @@
-# P1 Draft — §3 Method
+# P1 Draft — When Does the Language Prior Help?
 
-> 版本：2026-12-21（初稿，供改写）
-> 对应提纲：`reports/P1_paper_outline.md` §4.3
-> 数字与实现均来自 `scripts/run_lora.py`；改动协议时同步修改本文。
+> 版本：2026-12-22（§1–§4 初稿，供改写）
+> 对应提纲：`reports/P1_paper_outline.md` §4.1–§4.4
+> 数字与实现均来自 `experiments/results/*.csv`；改动协议时同步修改本文。
+
+## 1. Introduction
+
+Contrastive vision-language models such as CLIP (Radford et al., 2021) come with a classifier that needs no training: for a dataset with classes $\{c_1,\dots,c_C\}$, the zero-shot rule compares an image embedding with the text embeddings of the class names, so the classifier weights are, literally, language. Once a few labelled images per class become available, two recipes dominate practice. The first keeps both encoders frozen and fits a small classifier on top, usually a linear probe on image features. The second keeps a small number of parameters trainable — prompt tokens, adapters, or low-rank updates — and either retains the language-derived classifier or replaces it, depending on the method.
+
+The two recipes encode opposite assumptions about the value of the language prior. A linear probe assumes that 16 examples per class suffice to learn decision boundaries that beat the class-name prototypes. Prompt learning assumes the opposite: that the missing information is on the text side, which is why it freezes the image tower and learns context tokens instead. Both assumptions have empirical support, which is why the field has not settled the question.
+
+We observe that the answer is not a property of CLIP but of the dataset. On CIFAR-100 with 16 shots per class, a linear probe on frozen features reaches 74.77% and loses 0.98 points to the zero-shot classifier (75.75%). Under the identical budget, the same probe on Flowers102 reaches 92.26% against 70.40% zero-shot, a gain of 21.9 points. The same amount of supervision is either insufficient to compete with the language prior or sufficient to beat it by a wide margin. Statements of the form "the language-initialized classifier helps" or "linear probes fail in the few-shot regime" are therefore each only half true, and the missing condition is what we study.
+
+Our approach is narrow by design rather than novel in its components. We fix the adaptation method — low-rank updates (Hu et al., 2022) injected into the frozen CLIP image tower, a single well-understood way of moving the visual representation — and vary only the classifier: text prototypes kept frozen, text prototypes fine-tuned with a small learning rate, or a randomly initialized linear head trained from scratch. Holding the visual adaptation fixed converts the question "which adaptation method is best" into "which classifier matches this dataset", which controlled comparisons can answer.
+
+With validation-selected epochs and five seeds, the resulting picture is consistent across both datasets and yet splits them apart. Visual LoRA is the common ingredient: it beats the strongest non-LoRA baseline on both datasets (+3.09 over CLIP-Adapter on CIFAR-100, +2.82 on Flowers102). The classifier that unlocks it is dataset-specific. On coarse-grained CIFAR-100 the text head is best, and small-step tuning of the prototypes adds a further 0.75 points (82.05% ± 0.24). On fine-grained Flowers102 the frozen text head is 5.19 points *behind* a random head (91.42% vs 96.61%) and even falls below CoOp and CLIP-Adapter. Fine-grained adaptation does not merely need more of the language prior; it needs a decision rule that the language prior cannot supply.
+
+Our contributions are:
+
+1. **A cross-dataset observation that reframes the problem.** A 16-shot linear probe is below zero-shot on CIFAR-100 (74.77 vs 75.75) and far above it on Flowers102 (92.26 vs 70.40). The benefit of a language-initialized classifier is dataset-dependent and therefore cannot be reported as a general property of CLIP adaptation.
+2. **Visual adaptation as the common ingredient.** Visual LoRA improves on prompt learning and on feature adapters on both datasets, but only when it is paired with a suitable classifier; the ingredient shared by the winning configurations is adapting the visual representation, not freezing the text head.
+3. **Classifier choice as the decisive variable.** Coarse-grained tasks favour text prototypes (81.30 frozen, 82.05 with prototype tuning); fine-grained tasks favour a task-specific head (96.61), with the frozen text head 5.19 points behind and prototype tuning recovering only part of the gap. We report this as a conditional rule, not as a new best method.
+4. **Diagnostics and a testable hypothesis.** Injection site (MLP-dominated), rank versus scaling (the rank gain is largely the update magnitude $\alpha/r$), data efficiency, and the parameter–accuracy frontier, together with three hypotheses — prototype separability, capacity of the decision rule, and interaction with visual adaptation — that predict the crossover and are falsifiable on further datasets.
+
+The rest of the paper is organized as follows. §2 positions the work with respect to prompt learning, visual adaptation, and parameter-efficient fine-tuning. §3 defines the adaptation and the three classifiers under a single objective. §4 reports the main comparison, the ablations, and the two diagnostics that motivate our hypotheses. §5 discusses when the language prior should be expected to help and what follows for practice.
+
+## 2. Related Work
+
+### 2.1 CLIP and zero-shot transfer
+
+CLIP (Radford et al., 2021) trains an image and a text encoder with a contrastive objective on web-scale image–text pairs. At inference the text encoder turns class names, embedded in a prompt template, into a weight matrix, so that classification reduces to a cosine similarity between image and text embeddings scaled by a learned temperature. The same construction underlies the models we adapt here, and its accuracy depends on the prompt wording, which is why prompt engineering and prompt ensembling are standard preprocessing steps for zero-shot numbers. We keep the prompt fixed to a single template in all experiments and therefore treat the zero-shot classifier as a single reference point rather than as an optimized baseline.
+
+### 2.2 Prompt learning
+
+Prompt learning keeps both encoders frozen and learns the context around class names. CoOp (Zhou et al., 2022a) optimizes a set of context tokens with a few labelled images and shows large gains over hand-crafted prompts in the low-shot regime; CoCoOp (Zhou et al., 2022b) conditions the context on the image to improve transfer to unseen classes; MaPLe (Khattak et al., 2023) couples textual and visual prompts across layers. These methods locate the adaptation budget on the text side by construction. Our results are complementary: prompt learning is competitive on our coarse-grained dataset (76.02 vs 75.75 zero-shot) but stays 5.28 points below visual LoRA, and on the fine-grained dataset it does surpass the linear probe (92.79 vs 92.26) yet remains 3.82 points below visual LoRA, while a frozen text head on the same adapted features falls below both. That comparison is only meaningful because we hold the data splits, epoch selection, and evaluation fixed across methods.
+
+### 2.3 Visual-side adaptation
+
+A second line adapts the image side while leaving the text classifier in place. CLIP-Adapter (Gao et al., 2024) adds a bottleneck residual branch to the visual features; Tip-Adapter (Zhang et al., 2022) builds a non-parametric cache from the few-shot training set and combines it with the zero-shot logits; TPT (Shu et al., 2022) optimizes prompts at test time with entropy minimization; VPT (Jia et al., 2022) inserts learnable tokens into the vision transformer. These methods mostly retain the language-initialized classifier and vary how the features are corrected. Our study asks the orthogonal question: given a fixed visual adaptation, does retaining the language classifier help? The answer we find is that it depends on the granularity of the classes, which is not visible when only one dataset is studied.
+
+### 2.4 Parameter-efficient fine-tuning
+
+Low-rank adaptation (Hu et al., 2022) parameterizes a weight update as a product of two small matrices and initializes one factor at zero, so that training starts from the pretrained model. Adapters (Houlsby et al., 2019) insert bottleneck modules instead. Both are usually evaluated by the accuracy they reach with a fixed classification head, which conflates two choices: how much to adapt and how to classify. We separate them by fixing the adapter (visual LoRA, rank, injection site) and treating the head as the experimental variable, and we show that the second choice can move accuracy by several points in either direction.
+
+### 2.5 Positioning
+
+We do not introduce a new parameter-efficient family. We use one (visual LoRA), hold it fixed, and compare the three classifiers it can be paired with, across a coarse-grained and a fine-grained dataset, under a single protocol with validation-based model selection and five seeds. The contribution is the conditional statement this design supports — the language prior pays off when text prototypes already separate the classes, and it costs accuracy when they do not — together with the ablations that rule out the obvious alternative explanations (injection site, rank, update magnitude, head learning rate, epoch budget, training instability).
 
 ## 3. Method
 
