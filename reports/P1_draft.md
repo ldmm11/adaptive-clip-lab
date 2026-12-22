@@ -83,6 +83,10 @@ with $A$ initialized from a Kaiming-uniform distribution and $B$ initialized to 
 
 We inject LoRA into the three linear projections of every Transformer block of the visual tower: the attention output projection (`out_proj`) and the two MLP projections (`c_fc`, `c_proj`). For ViT-B/32 this yields 36 adapted layers and, with $r=8$, $\alpha=16$, a total of 884,736 trainable parameters (about 0.58% of the visual tower). Figure 1 summarizes the full pipeline. We deliberately do not adapt the text tower: the research question concerns where to put the adaptation budget, and keeping the text side frozen isolates the effect of visual adaptation.
 
+![Figure 1](figures/fig1_method.png)
+
+**Figure 1: Pipeline.** (a) Only the visual tower is adapted: a low-rank branch is added to the attention output projection and to the two MLP projections of every Transformer block (36 layers, 884,736 parameters at $r=8$), and the adapted features are L2-normalized. (b) Two classifiers act on the same features — a cosine classifier whose weights are the text prototypes of the frozen text tower, optionally fine-tuned with $\eta_{\text{head}} \in \{10^{-4}, 10^{-2}\}$, and a randomly initialized linear classifier trained from scratch. (c) Both are trained with the same cross-entropy objective; the validation split selects the epoch and the test set is evaluated once. Grey denotes frozen CLIP weights and orange denotes the trainable parameters, so the only difference between the two branches is the classifier. Artifacts: `scripts/plot_fig1.py`, `reports/figures/fig1_method.png` (`.pdf`).
+
 Given an image $I$, the adapted encoder produces $\tilde{f}(I)$, and we again L2-normalize:
 
 $$
@@ -137,8 +141,8 @@ The same recipe is applied to a coarse-grained dataset (CIFAR-100), a fine-grain
 
 **Datasets.** We use three benchmarks of different granularity: a coarse-grained object dataset, a fine-grained flower dataset and a texture dataset.
 
-- **CIFAR-100**: 100 classes, 50,000 training and 10,000 test images. The 16-shot training set has 1,600 images; we hold out another 16 images per class (1,600) for validation.
-- **Flowers102**: 102 classes. We take the official train+val split as the training pool (2,040 images, 20 per class) and the official test split (6,149 images) as the test set. The 16-shot training set has 1,632 images; validation uses 4 images per class (408).
+- **CIFAR-100** (Krizhevsky, 2009): 100 classes, 50,000 training and 10,000 test images. The 16-shot training set has 1,600 images; we hold out another 16 images per class (1,600) for validation.
+- **Flowers102** (Nilsback and Zisserman, 2008): 102 classes. We take the official train+val split as the training pool (2,040 images, 20 per class) and the official test split (6,149 images) as the test set. The 16-shot training set has 1,632 images; validation uses 4 images per class (408).
 - **DTD** (Cimpoi et al., 2014): 47 texture classes. We take the official train+val split as the training pool (3,760 images, 80 per class) and the official test split (1,880 images, 40 per class) as the test set. The 16-shot training set has 752 images; validation uses 16 images per class (752). Its class names are adjectives (*banded*, *polka-dotted*, …), so the standard prompt is grammatically awkward; §4.7 reports a template-sensitivity check.
 
 **Backbone and preprocessing.** CLIP ViT-B/32 with frozen weights, images resized to 224×224 with the official preprocessing. Image features are L2-normalized before the classifier; the logit scale is fixed at $s=100$.
@@ -167,6 +171,8 @@ Table 1: main results under the unified protocol.
 | LoRA + text head (frozen) | 81.30 ± 0.13 | 96.60 | 91.42 ± 0.33 | 98.57 | 71.06 ± 0.86 | 93.16 | 884,736 |
 | LoRA + text head ($\eta=10^{-4}$) | **82.05 ± 0.24** | **96.83** | 93.62 ± 0.17 | 99.17 | 72.79 ± 0.85 | 94.20 | 936,036 / 937,062 / 908,847 |
 | LoRA + linear head (random) | 79.43 ± 0.23 | 95.79 | **96.61 ± 0.19** | **99.65** | **73.59 ± 1.09** | **94.42** | 936,036 / 937,062 / 908,847 |
+
+*Trainable parameters are listed in the order CIFAR-100 / Flowers102 / DTD; the three LoRA rows share the same 884,736 visual parameters and differ only in the classifier and in whether the text prototypes receive gradients. All entries are Top-1 and Top-5 accuracy in percent; bold marks the best method per dataset.*
 
 Observations:
 
@@ -250,11 +256,19 @@ Four findings.
 
 Figure 2 (data efficiency, CIFAR-100) reports top-1 as a function of shots per class under the same protocol as Table 1: 1 → 76.91 ± 0.55, 2 → 77.83 ± 0.57, 4 → 78.60 ± 0.51, 8 → 79.75 ± 0.36, 16 → 81.30 ± 0.13. A single shot already exceeds zero-shot (75.75) by 1.16 points, each doubling of the shot budget buys between 0.8 and 1.6 points, and the curve is still rising at 16 shots, so the 16-shot operating point of the previous sections is not a saturation point. The validation-selected epoch was the last one (10) in all 25 runs, so within this budget the model does not overfit even at 16 shots. The span between 1 and 16 shots (+4.39) is larger than the span between the worst and the best classifier on CIFAR-100 (+2.62 from the random head to the tuned text head), which is why we fix the shot budget everywhere else and vary only the classifier.
 
+![Figure 2](figures/data_efficiency.png)
+
+**Figure 2: Data efficiency on CIFAR-100 under the unified protocol.** Top-1 accuracy as a function of shots per class, averaged over five seeds with the standard deviations shown; the dashed line is the zero-shot classifier, which uses no training images at all. Every run uses the same validation-based epoch selection as Table 1, and the selected epoch is the last one in all runs, so the curve measures the effect of the shot budget rather than of early stopping. The curve is still rising at 16 shots, and the span it covers is larger than the span between the best and the worst classifier at 16 shots. Artifacts: `scripts/plot_data_efficiency.py`, `experiments/results/shots_val.csv`, `reports/figures/data_efficiency.png` (`.pdf`).
+
 Figure 3 (parameter–accuracy Pareto) places all methods from the three datasets on the same axes. On CIFAR-100, zero-shot (0 params, 75.75) dominates the 16-shot linear probe (51,300, 74.77); CoOp (8,192, 76.02) and CLIP-Adapter (131,712, 78.21) improve the frontier, and LoRA configurations extend it up to 1.77M parameters. On Flowers102 the frontier is completely different: the linear probe (51,300, 92.26) is already far above zero-shot, and LoRA with a random head (936k, 96.61) is the best point, with the text-head variants below the adapter and CoOp points at similar budgets. On DTD the frontier is compressed: the linear probe (69.50) is far above zero-shot (50.85), CoOp (69.33) sits next to it, CLIP-Adapter (73.00) is the best point among the non-LoRA methods, and LoRA with a random head (73.59) only ties it, while the frozen text head (71.06) falls below the adapter despite 6.7 times its parameter count. Parameter efficiency alone therefore does not identify a winning method; the classifier head does, and the advantage of visual LoRA over a cheap feature adapter is dataset-dependent.
+
+![Figure 3](figures/pareto_cross_dataset.png)
+
+**Figure 3: Parameter–accuracy frontier, one panel per dataset.** Horizontal axis: number of trainable parameters on a logarithmic scale; vertical axis: Top-1 accuracy, with the range chosen per panel so that differences within a dataset stay visible. Zero-shot CLIP has no trainable parameters and is therefore drawn as a horizontal dashed line instead of a point at the left edge. Each marker is one method at its validation-selected budget. On CIFAR-100 the frontier moves up and to the right with the adaptation budget; on Flowers102 the linear probe already sits far above zero-shot and LoRA with a random head is the best point, with the frozen text head below both the adapter and CoOp at a larger parameter count; on DTD the frontier is compressed, and a cheap feature adapter matches visual LoRA. Artifacts: `scripts/plot_pareto_cross_dataset.py`, `reports/figures/pareto_cross_dataset.png` (`.pdf`).
 
 ### 4.7 When does the language prior help?
 
-Combining Tables 1, 4a and 4b, the benefit of a language-initialized classifier is not a property of CLIP but of the task. The obvious explanation is that fine-grained class names are closer in text space, but that explanation is testable without training, and it fails.
+Combining Tables 1 and 4a–4c, the benefit of a language-initialized classifier is not a property of CLIP but of the task. The obvious explanation is that fine-grained class names are closer in text space, but that explanation is testable without training, and it fails.
 
 Table 5: text prototypes versus 16-shot image prototypes (frozen CLIP features, 5 seeds).
 
@@ -280,6 +294,8 @@ Points 1–3 are measured on three datasets. DTD also tests the granularity read
 The aggregate numbers of Table 5 could still be produced by a handful of catastrophically mis-named classes. We therefore repeat the test per class, with class-equal averaging so that frequent classes do not dominate. For every class we compute the zero-shot accuracy of its name, the accuracy of the nearest-class-mean classifier built from the same 16 training images, and the cosine similarity between the name and its closest other class name; Figure 4 plots the difference $\Delta = \text{NCM} - \text{zero-shot}$ against that similarity.
 
 Two facts emerge. First, the gain from replacing a name with 16 class means is uncorrelated with how similar the name is to its closest neighbour: Spearman $\rho = 0.036$ on CIFAR-100 ($p=0.72$), $0.067$ on Flowers102 ($p=0.50$) and −0.014 on DTD ($p=0.93$). Second, the failure on Flowers102 and DTD is broad rather than localised. The 11 classes with the most similar names gain the most (+49.53 on average), which is consistent with near-duplicate names such as *english marigold* / *marigold*, but the remaining 91 classes still gain +22.38 — the name-based classifier is beaten almost everywhere, not only where two names collide. On DTD the same split gives +22.58 for the 6 most similar names and +16.96 for the remaining 41. On CIFAR-100 it gives +1.27 for the 11 most similar names and −0.80 for the rest, so the datasets differ in sign and magnitude, not merely in the tail.
+
+![Figure 4](figures/error_anatomy.png)
 
 **Figure 4: Per-class effect of replacing the class name with 16 class means.** Each point is one class. The horizontal axis is the cosine similarity between the class name and its closest other class name in CLIP text space; the vertical axis is the per-class difference $\Delta = \text{NCM} - \text{zero-shot}$ in top-1 accuracy, averaged over five seeds with class-equal weighting. One panel per dataset. All three clouds are flat, and the Flowers102 and DTD clouds sit above zero while the CIFAR-100 cloud straddles it: the gain from using the data instead of the names is almost independent of how similar the names are, and it is a property of the dataset rather than of individual ambiguous names. The three classes with the largest gain in each panel are labelled. Artifacts: `error_anatomy` (`experiments/results/error_anatomy_summary.csv`, `reports/figures/error_anatomy.png`).
 
@@ -332,7 +348,7 @@ We asked when a language-initialized classifier helps in few-shot CLIP adaptatio
 
 ## 待办（写作层面）
 
-- Fig. 1 已完成（`reports/figures/fig1_method.png` / `.pdf`，脚本 `scripts/plot_fig1.py`），正文在 §3.2 引用。
+- Fig. 1–4 均已有正式图注并内嵌图片引用（`figures/fig1_method.png`、`data_efficiency.png`、`pareto_cross_dataset.png`、`error_anatomy.png`），图注只描述图上真实画出的元素（Fig. 3 三个 panel 的纵轴范围各自独立，zero-shot 是水平参考线而非 0 参数点）。
 - Fig. 2 已在 2026-12-22 用 val 协议重跑（`shots_val.csv`），§4.6 已同步，旧 5 轮数字不再引用；Fig. 3 已改为三面板（CIFAR / Flowers / DTD，`plot_pareto_cross_dataset.py`）。
 - §3.4 的“baselines 的预算也用 val 选”已在 §4.1 给出对应数字（CoOp 20/40ep、Adapter 20/50ep）；数字来自 5 seeds 的选定预算，备选预算只有 3 seeds。
 - 若补 text-tower LoRA 消融，§3.2 的“不适配文本塔”需要改成“默认不适配，附录给出对照”。
