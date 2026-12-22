@@ -63,6 +63,8 @@ python scripts/error_anatomy.py         # 逐类 Δ(NCM − zero-shot) 与文本
 python scripts/run_dtd_val.py           # DTD 第三数据集全套 val 协议（40 run，可续跑）
 python scripts/prompt_sensitivity.py    # 零样本提示词敏感性（三数据集）→ prompt_sensitivity.csv
 python scripts/per_seed_table.py        # 逐 seed Top-1 表（论文附录 A）→ 打印 Markdown
+python scripts/diagnostic_shots.py      # NCM − zero-shot 随 shots（1/2/4/8/16）变化 → diagnostic_shots.csv
+python scripts/multiple_comparison.py   # paired_tests.md 的 Holm 校正 → paired_tests_holm.md
 ```
 
 完整实验命令（含 Flowers102、消融 A/B/C/C2/E、validation split）均记录在 `experiments/README.md` 第 4、6 节。
@@ -93,6 +95,9 @@ python scripts/per_seed_table.py        # 逐 seed Top-1 表（论文附录 A）
 | `prompt_sensitivity.py` | 三个数据集的零样本提示词敏感性（通用模板 / 专用模板 / generic 集成），只读缓存特征 → `prompt_sensitivity.csv` |
 | `error_anatomy.py` | 逐类统计 zero-shot 与 NCM 的准确率差、与文本最近邻相似度的 Spearman 相关，判断类名失效是否集中在近似重名类 |
 | `per_seed_table.py` | 从结果 CSV 输出三个数据集的逐 seed Top-1 表（Markdown），供论文附录 A 使用；不做任何选择，只做展示 |
+| `diagnostic_shots.py` | 诊断量（NCM − zero-shot）随 shots ∈ {1,2,4,8,16} 的变化，只读缓存特征（CPU）→ `diagnostic_shots.csv` |
+| `plot_diagnostic_shots.py` | 画 `diagnostic_shots.png/pdf`（论文 Figure 4） |
+| `multiple_comparison.py` | 读 `paired_tests.md` 的 p(t)，按数据集做 Holm 校正 → `paired_tests_holm.md`（rebuttal 敏感性检查） |
 | `run_text_lora_val.py` | 文本塔 LoRA 消融驱动：`texttower`（只调文本塔）与 `dual_text`（视觉+文本塔）× 三数据集 × 5 seeds，val 协议，按 (tag, seed) 续跑；`run_lora.py --text-lora/--no-visual-lora` 提供底层开关 |
 
 ### 结果 CSV 约定

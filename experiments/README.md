@@ -708,6 +708,17 @@ python scripts/plot_diagnostic_shots.py   # → reports/figures/diagnostic_shots
 3. 实用结论：诊断的成本可以从 16 张/类降到约 4 张/类（四分之一预算），仍是 training-free；16-shot 行复现 Table 5。
 4. 已写入 `P1_draft.md` §4.7 第 6 点、Figure 4（原逐类解剖图顺延为 Figure 5）与 §5.1 末句；`check_paper_numbers.py` 已纳入 15 个 Δ 与 4-shot 的 seed 区间（145 项）。
 
+#### 配对检验的 Holm 校正（2026-12-22）
+
+```powershell
+python scripts/multiple_comparison.py   # 读 paired_tests.md 的 p(t) → experiments/results/paired_tests_holm.md
+```
+
+按数据集分组（CIFAR 91 对、Flowers 15 对、DTD 36 对；含消融）。原始 p<0.05 显著的对数 → Holm 后仍显著：CIFAR 83 → 51，Flowers 13 → 12，DTD 27 → 14。
+- 保留：CIFAR 文本头冻结 vs 随机头 +1.87（p_holm=0.012）及各基线；Flowers 随机头 vs 冻结 +5.19、vs 1e-4 +2.99、vs Adapter +2.82（p_holm≤0.001）。
+- 不保留：CIFAR 文本头 1e-4 vs 冻结 +0.75（p_holm=0.063）；DTD 随机头 vs 冻结 +2.52（p_holm=0.30）、DTD 1e-4 vs 冻结 +1.73。
+- 解读：同一组 5 seeds 派生的成对对比高度相关，Holm 把它们当独立检验会过度保守；论文主对比（每数据集的随机头 vs 冻结文本头）按预设口径不做族校正。该表只作 rebuttal 敏感性检查，不写进正文数字。
+
 ---
 
 ## 5. 关键结论（当前可写进论文的版本）
