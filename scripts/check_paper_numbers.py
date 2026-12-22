@@ -230,6 +230,67 @@ def find_number(draft, value, decimals):
     return None
 
 
+def check_table1(draft):
+    """逐行重建表 1 的前 7 列（方法名 + 三数据集 Top-1/Top-5），要求在草稿中整行出现。
+
+    草稿里的加粗标记 ** 先去掉再比较；参数列（最后一列）不由 CSV 决定，不在此检查。
+    """
+    cifar = load("validation_cifar.csv")
+    flowers = load("validation_flowers.csv")
+    dtd = load("validation_dtd.csv")
+    head = load("head_val.csv")
+    head_f = load("head_flowers_val.csv")
+    zero = load("zero_shot.csv")
+    probe = load("linear_probe.csv")
+    probe["shots"] = pd.to_numeric(probe["shots"], errors="coerce")
+    probe = probe[probe.shots == 16]
+    datasets = ("cifar100", "flowers102", "dtd")
+
+    def mean_std(values):
+        return f"{values.mean() * PCT:.2f} ± {values.std() * PCT:.2f}"
+
+    def val_cells(df, method):
+        rows = df[df.method == method]
+        return [mean_std(rows["test_top1_at_best"]),
+                f"{rows["test_top5_at_best"].mean() * PCT:.2f}"]
+
+    def head_cells(df, method):
+        rows = df[df.method == method]
+        return [mean_std(rows["top1"]), f"{rows["top5"].mean() * PCT:.2f}"]
+
+    rows = [
+        ("Zero-shot", [f"{v:.2f}" for d in datasets
+                       for v in (zero[zero.dataset == d].top1.iloc[0] * PCT,
+                                 zero[zero.dataset == d].top5.iloc[0] * PCT)]),
+        ("Linear probe", [x for d in datasets
+                          for x in (mean_std(probe[probe.dataset == d].top1),
+                                    f"{probe[probe.dataset == d].top5.mean() * PCT:.2f}")]),
+        ("CoOp", sum([val_cells(cifar, "coop_cifar_val"),
+                       val_cells(flowers, "coop_flowers_val40"),
+                       val_cells(dtd, "coop_dtd_val40")], [])),
+        ("CLIP-Adapter", sum([val_cells(cifar, "clip_adapter_cifar_val"),
+                              val_cells(flowers, "clip_adapter_flowers_val50"),
+                              val_cells(dtd, "clip_adapter_dtd_val50")], [])),
+        ("LoRA + text head (frozen)", sum([val_cells(cifar, "lora_cifar_textF_val"),
+                                           val_cells(flowers, "lora_flowers_textF_val"),
+                                           val_cells(dtd, "lora_dtd_textF_val")], [])),
+        (r"LoRA + text head ($\eta=10^{-4}$)", sum([head_cells(head, "lora_head_textft1e4_val"),
+                                                   head_cells(head_f, "lora_flowers_textft1e4_val"),
+                                                   val_cells(dtd, "lora_dtd_textft1e4_val")], [])),
+        ("LoRA + linear head (random)", sum([head_cells(head, "lora_head_random_val"),
+                                             val_cells(flowers, "lora_flowers_random_val"),
+                                             val_cells(dtd, "lora_dtd_random_val")], [])),
+    ]
+
+    plain = draft.replace("**", "")
+    missing = []
+    for label, cells in rows:
+        line = "| " + label + " | " + " | ".join(cells) + " |"
+        if line not in plain:
+            missing.append(line)
+    return len(rows) - len(missing), len(rows), missing
+
+
 def check(draft_path):
     draft = Path(draft_path).read_text(encoding="utf-8")
     expectations = build_expectations()
@@ -266,8 +327,13 @@ def check(draft_path):
                 appendix_missing.append(line)
     print(f"附录 A 逐 seed 表：{appendix_rows - len(appendix_missing)}/{appendix_rows} 行与 CSV 生成结果逐字一致")
 
+    table1_ok, table1_total, table1_missing = check_table1(draft)
+    print(f"表 1 主结果：{table1_ok}/{table1_total} 行与 CSV 重新计算的结果逐格一致")
+
     print()
-    if missing or appendix_missing:
+    if missing or appendix_missing or table1_missing:
+        for row in table1_missing:
+            print(f"  - 表 1 行不一致: {row}")
         if missing:
             print(f"{len(missing)} 项与 CSV 不一致或在草稿中找不到：")
             for label, expect in missing:
@@ -275,7 +341,7 @@ def check(draft_path):
         for line in appendix_missing:
             print(f"  - 附录行不一致: {line[:80]}")
         return 1
-    print(f"全部 {len(rows)} 项数字与 CSV 一致，附录 A 表格逐行一致。")
+    print(f"全部 {len(rows)} 项数字与 CSV 一致，表 1 与附录 A 表格逐行一致。")
     return 0
 
 
