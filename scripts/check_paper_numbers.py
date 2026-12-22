@@ -101,6 +101,13 @@ def build_expectations():
     for k in (1, 2, 4, 8, 16):
         exp.append((f"{k}-shot Top-1", shots.loc[shots.shots == k, "top1"].mean() * PCT, (2,)))
 
+    align = load("prototype_alignment.csv")
+    for dataset, label in [("cifar100", "CIFAR"), ("flowers102", "Flowers")]:
+        row = align[align.dataset == dataset].iloc[0]
+        exp.append((f"NCM {label} Top-1", float(row.ncm_top1), (2,)))
+        exp.append((f"text NN sim {label}", float(row.text_nn_sim), (3,)))
+        exp.append((f"image NN sim {label}", float(row.image_nn_sim), (3,)))
+
     return exp
 
 
@@ -122,6 +129,8 @@ def build_deltas(values):
         ("1-shot − zero-shot（CIFAR）", v["1-shot Top-1"] - v["zero-shot CIFAR Top-1"], (2,)),
         ("16-shot − 1-shot（CIFAR）", v["16-shot Top-1"] - v["1-shot Top-1"], (2,)),
         ("最好头 − 最差头（CIFAR）", v["文本头 1e-4 CIFAR Top-1"] - v["随机头 CIFAR Top-1"], (2,)),
+        ("NCM − zero-shot（CIFAR）", v["NCM CIFAR Top-1"] - v["zero-shot CIFAR Top-1"], (2,)),
+        ("NCM − zero-shot（Flowers）", v["NCM Flowers Top-1"] - v["zero-shot Flowers Top-1"], (2,)),
     ]
 
 

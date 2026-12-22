@@ -31,7 +31,9 @@
 
 ---
 
-## 2. 摘要草稿（约 190 词）
+## 2. 摘要草稿
+
+**当前版本以 `reports/P1_draft.md` 的 `## Abstract` 为准**（2026-12-22，已含 NCM 诊断）。下面保留 2026-12-17 的旧稿作改写参考，其中 74.66 / 92.32 已是旧数字，不要引用：
 
 > Contrastive vision-language models such as CLIP provide strong zero-shot classifiers, but how to adapt them to few-shot downstream tasks remains unclear. We study this question across coarse and fine-grained datasets and find that the benefit of a language-initialized classifier is highly dataset-dependent. On CIFAR-100, a 16-shot linear probe (74.66%) underperforms zero-shot CLIP (75.75%), and keeping the text classifier frozen while adapting the visual tower with LoRA works best (81.30%). On Flowers102, the relationship reverses: a linear probe reaches 92.32% versus 70.40% zero-shot, and a task-specific head with visual LoRA works best (96.61%), while a frozen text head reaches only 91.42% — below CoOp (92.79%) and CLIP-Adapter (93.79%). The gap is stable across seeds and is not an artifact of under-training. Visual adaptation is the common ingredient, but it only pays off with the right classifier; the optimal choice depends on task granularity. We provide systematic ablations, a parameter-efficiency Pareto analysis, a data-efficiency study, and practical guidance for choosing the classifier. Code and results are available.
 
@@ -42,7 +44,7 @@
 1. **Cross-dataset observation**：CIFAR-100 上线性头 < 零样本，Flowers102 上线性头 >> 零样本；语言初始化头的收益是数据集相关的，不能当成普遍规律。
 2. **Visual adaptation**：视觉 LoRA 在两个数据集上都有效；真正的共同成分是“适配视觉表示”，而不是“冻结文本头”。
 3. **Classifier choice**：粗粒度 CIFAR-100 用文本原型头最好（冻结 81.30，1e-4 微调 82.05），细粒度 Flowers102 用随机头最好（96.61）；冻结文本头在 Flowers102 上稳定低 5.19（91.42 ± 0.33），说明分类器要匹配数据粒度。
-4. **Diagnostics**：插入位置、rank、alpha、shots、Pareto、data efficiency、**epoch 预算与验证集选轮**；给出“什么时候语言先验有用”的实证边界和可检验假设（文本原型可分性/类名歧义）。
+4. **Diagnostics**：插入位置、rank、alpha、shots、Pareto、data efficiency、**epoch 预算与验证集选轮**；给出“什么时候语言先验有用”的实证边界，以及一个无训练诊断（zero-shot vs 16-shot NCM），实测数据见 §4.7 的 Table 5。
 
 ---
 
@@ -283,11 +285,20 @@
 | LoRA + 文本头可训练 1e-4 | **82.05**（10ep，val） | 93.62（10ep，val） |
 | LoRA + 文本头可训练 1e-2 | 77.57（10ep，val） | — |
 
-可检验假设：
-1. **文本原型可分性**：细粒度类名（花种）在 CLIP 文本空间中可能更接近，冻结原型不足以分开；随机头可以学任务特定边界。
-2. **类名歧义**：粗粒度类名（apple/dog）语义差异大，语言先验强；细粒度类名差异小，语言先验弱。
-3. **分类器容量**：随机头 52K 参数可以适配细粒度特征；冻结文本头没有这个自由度。
-4. **训练稳定性**：~~冻结文本头在 Flowers 上方差大~~（已被验证集实验否定：10 轮后方差只有 ±0.29，差距是系统性的而非不稳定）。
+可检验假设（2026-12-22 已测前两条，第 1 条被推翻）：
+
+| 诊断量 | CIFAR-100 | Flowers102 | 说明 |
+|---|---:|---:|---|
+| 文本最近邻相似度 | 0.840 | 0.770 | 细粒度类名**并不更挤**，原假设 1 被推翻 |
+| 图像类均值最近邻相似度 | 0.881 | 0.900 | 两侧都高，不区分数据集 |
+| zero-shot（文本原型） | 75.75 | 70.40 | 语言先验 |
+| NCM（16 张图的类均值） | 75.18 ± 0.34 | **93.63 ± 0.11** | 数据驱动的分类器 |
+| 差值 | −0.57 | **+23.23** | 这才是真正区分两个数据集的量 |
+
+1. ~~**文本原型可分性**~~：实测否证（见上表第一行）。细粒度类名整体上并不比粗粒度更接近。
+2. **类名与图像结构的匹配度**（新表述）：CIFAR 上 16 张图建不出比类名更好的分类器（NCM 75.18 ≈ zero-shot 75.75），语言先验是「够用的免费先验」；Flowers 上同样的 16 张图就能到 93.63，类名反而丢掉了特征里已有的信息。
+3. **分类器容量**：随机头 51,300 参数可以适配细粒度特征；冻结文本头没有这个自由度。这条与上一条在本实验里无法分离，如实说明。
+4. **训练稳定性**：~~冻结文本头在 Flowers 上方差大~~（已被验证集实验否定：10 轮后方差只有 ±0.33，差距是系统性的而非不稳定）。
 
 诊断结论：
 - 10 个 epoch 预算下，文本头在 Flowers 上仍然低 5.19（91.42 vs 96.61），并且 val 曲线的差距从第 2 轮就存在、之后保持平行；
@@ -392,7 +403,7 @@ Fig. 1 建议画法：
 5. **DTD 或 Stanford Cars 第二个细粒度数据**（时间允许）。
 6. **Prompt ensemble** 对 zero-shot 基线的影响：当前只用 `a photo of a {class}.`；CLIP 论文用 80 模板集成。若 ensemble 提高 zero-shot，主结果差距会缩小，需要如实报告。
 7. **Text tower LoRA** 消融：只适配文本塔 vs 只适配视觉塔 vs 两者。
-8. **文本原型可分性诊断**：计算类内/类间文本相似度，比较 CIFAR 与 Flowers，验证“细粒度类名更接近”的假设。
+8. **文本原型可分性诊断（已完成 2026-12-22，结果推翻原假设）**：`scripts/text_separability.py` + `scripts/prototype_alignment.py`。CIFAR 文本最近邻相似度 0.840、Flowers 0.770，**细粒度类名并不更挤**；真正区分两个数据集的是「16 张图的类均值能否打败类名」——CIFAR NCM 75.18 vs zero-shot 75.75（打平），Flowers NCM 93.63 vs zero-shot 70.40（+23.23）。§4.7 已按此重写。
 
 ### P2：锦上添花
 
@@ -438,7 +449,7 @@ Fig. 1 建议画法：
    - 失败的是“文本头”这一配置，不是视觉 LoRA：随机头 + 视觉 LoRA 是 Flowers102 最好的（96.61）。
    - 文本头冻结 91.42（10ep val），仍低 5.19；差距从第 2 轮就存在并保持平行，说明文本原型本身对细粒度花种不够强，而不是训练不稳定。
    - 这说明语言先验的收益依赖数据粒度：粗粒度 CIFAR-100 有效，细粒度 Flowers102 有限。
-   - 我们把它作为负结果报告，并提出可检验假设（文本原型可分性、类名歧义、分类器容量）。
+   - 我们把它作为负结果报告，并用无训练诊断解释：CIFAR 上 16 张图的 NCM（75.18）打平类名（75.75），Flowers 上同样 16 张图能到 93.63（类名只有 70.40）。
    - 论文的贡献不是“一个通用方法”，而是“跨数据的条件性结论 + 实用选择规则”。
 
 10. **“是不是只是调参/seed 运气？”**

@@ -56,6 +56,8 @@ python scripts/plot_pareto_cross_dataset.py
 python scripts/plot_data_efficiency.py
 python scripts/plot_curves.py
 python scripts/check_paper_numbers.py   # 核对 P1_draft.md 的数字与结果 CSV 是否一致（提交前必跑）
+python scripts/text_separability.py     # 类名文本相似度（CIFAR vs Flowers）→ text_separability.csv/.md
+python scripts/prototype_alignment.py   # 文本原型 vs 16-shot 类均值（NCM）→ prototype_alignment.csv
 ```
 
 完整实验命令（含 Flowers102、消融 A/B/C/C2/E、validation split）均记录在 `experiments/README.md` 第 4、6 节。
@@ -78,6 +80,9 @@ python scripts/check_paper_numbers.py   # 核对 P1_draft.md 的数字与结果 
 | `paired_tests.py` | 同 seed 两两配对：差值、bootstrap 95% CI、配对 t、Wilcoxon 精确检验；默认只比较共同 seed ≥5，写 `experiments/results/paired_tests.md` |
 | `plot_pareto.py`、`plot_pareto_cross_dataset.py`、`plot_data_efficiency.py`、`plot_curves.py` | 出图到 `reports/figures/`（png + pdf） |
 | `check_paper_numbers.py` | 从结果 CSV 重算草稿引用的准确率与差值，逐个在 `reports/P1_draft.md` 中查找；有任何一项不一致即退出码 1，作为提交前的数字关卡 |
+| `run_shots_val.py` | 数据效率驱动：shots∈{1,2,4,8,16} × seeds，val 协议，可续跑；产出 `shots_val.csv` 等 |
+| `text_separability.py` | 类名文本原型的两两余弦相似度（最近邻均值、>0.9 比例、最相似类名对），用于检验「细粒度类名更挤」假设 |
+| `prototype_alignment.py` | 文本原型 vs 16-shot 类均值（NCM）的 Top-1、对齐度、文本/图像最近邻相似度，用于定位语言先验失效的原因 |
 
 ### 结果 CSV 约定
 

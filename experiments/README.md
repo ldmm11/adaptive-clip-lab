@@ -547,6 +547,29 @@ python scripts/plot_data_efficiency.py   # 重新生成 reports/figures/data_eff
 4. **没有过拟合迹象**：25 个 run 的 val 全部选到第 10 轮，与 CIFAR 对 epoch 不敏感的旧结论一致。
 5. 旧 5 轮数字（77.16/77.15/78.36/80.01/81.42）作废，仅保留在历史记录里。
 
+#### 文本原型 vs 图像原型诊断（2026-12-22）
+
+原假设是「细粒度类名在文本空间更接近，所以文本原型分不开花种」。两个无训练脚本把它变成可测量的量：
+
+```powershell
+.\.venv\Scripts\python.exe scripts\text_separability.py     # 类名两两相似度
+.\.venv\Scripts\python.exe scripts\prototype_alignment.py   # 文本原型 vs 16-shot 类均值（NCM）
+```
+
+| 诊断量 | CIFAR-100 | Flowers102 |
+|---|---:|---:|
+| 文本最近邻相似度（类名 vs 最近类名） | 0.840 | 0.770 |
+| 图像类均值最近邻相似度 | 0.881 | 0.900 |
+| zero-shot（文本原型 Top-1） | 75.75 | 70.40 |
+| NCM（16 张训练图的类均值，5 seeds） | 75.18 ± 0.34 | **93.63 ± 0.11** |
+| NCM − zero-shot | −0.57 | **+23.23** |
+
+结论：
+1. **原假设被推翻**：Flowers 类名的平均最近邻相似度更低（0.770 < 0.840），只有 7.8% 的类有 >0.9 的近似重名（CIFAR 2.0%）。「细粒度类名更挤」不成立。
+2. **真正的判别量是「16 张图能不能打败类名」**：CIFAR 上 NCM 75.18 打平 zero-shot 75.75，语言先验是够用的免费先验；Flowers 上 NCM 93.63 远高于 70.40，类名丢掉了特征里已有的信息。
+3. 这也解释了头选择的排序：CIFAR 文本头从「和 NCM 一样好」的起点出发，所以最好；Flowers 随机头能利用 NCM 已经证明存在的可分性。
+4. 输出：`experiments/results/text_separability.csv`、`text_separability.md`、`prototype_alignment.csv`；§4.7 Table 5 与 §5.1 诊断已按此改写，`check_paper_numbers.py` 已纳入这些数字。
+
 ---
 
 ## 5. 关键结论（当前可写进论文的版本）
