@@ -1,8 +1,12 @@
 # P1 Draft — When Does the Language Prior Help?
 
-> 版本：2026-12-22（§1–§4 初稿，供改写）
+> 版本：2026-12-22（Abstract + §1–§5 初稿，供改写）
 > 对应提纲：`reports/P1_paper_outline.md` §4.1–§4.4
-> 数字与实现均来自 `experiments/results/*.csv`；改动协议时同步修改本文。
+> 数字与实现均来自 `experiments/results/*.csv`；提交前用 `python scripts/check_paper_numbers.py` 核对本文数字。
+
+## Abstract
+
+Contrastive vision-language models such as CLIP provide a zero-shot classifier for free, but how to adapt them with a handful of labelled images remains unsettled. We show that the benefit of the language-initialized classifier is a property of the dataset rather than of CLIP. On CIFAR-100, a 16-shot linear probe (74.77%) stays below zero-shot CLIP (75.75%), and keeping the text prototypes while adapting the image tower with LoRA works best (81.30%, rising to 82.05% when the prototypes are tuned with a small learning rate). On Flowers102 the ordering reverses: a linear probe reaches 92.26% against 70.40% zero-shot, and a random task-specific head with the same visual LoRA reaches 96.61%, while a frozen text head reaches 91.42% — below the linear probe on unadapted features — and a tuned one 93.62%, still below CLIP-Adapter (93.79%). Visual LoRA is the common ingredient and beats the strongest baseline on both datasets (+3.09 and +2.82), but it pays off only with a classifier that matches the granularity of the classes. The gaps are stable across five seeds, present from the early epochs, and survive ablations on injection site, rank, update magnitude, and head learning rate. We reduce the choice to a two-number diagnostic — zero-shot accuracy versus a 16-shot linear probe — that predicts which head wins, and we state the hypotheses the crossover implies so that they can be tested on further datasets.
 
 ## 1. Introduction
 
@@ -254,6 +258,41 @@ We state these as hypotheses supported by two datasets; §4.8 lists the addition
 - **Fixed epoch budget.** The 10-epoch budget is selected on validation for every method, but the search is coarse (10 for LoRA, 20/50 for the baselines); a finer sweep could change the ranking by a few tenths.
 - **No full fine-tuning and no retrieval.** End-to-end fine-tuning and cross-modal retrieval are out of scope here.
 
+## 5. Discussion and Conclusion
+
+### 5.1 A two-number diagnostic
+
+The comparison we report reduces to a measurement that costs two runs and no tuning: zero-shot accuracy, and the accuracy of a 16-shot linear probe on frozen CLIP features. When the probe is at or below zero-shot (CIFAR-100: 74.77 vs 75.75), the class-name prototypes already separate the classes and they are the better classifier; the recipe is then to adapt the image tower and keep the prototypes, optionally with a small learning rate on them (+0.75). When the probe is far above zero-shot (Flowers102: 92.26 vs 70.40), the prototypes are not the binding constraint, and the adapted features should be classified by a task-specific head (+5.19 over the frozen text head, +2.99 over the tuned one).
+
+The diagnostic also predicts the failure mode we observe. On Flowers102 the frozen text head (91.42%) lands below the linear probe on *unadapted* features (92.26%): adapting the image tower towards fixed prototypes moves the features in a direction that does not separate fine-grained classes. This is why we describe the frozen text head on Flowers102 as mis-specified rather than merely weak, and why "let the head train" only closes part of the gap.
+
+### 5.2 Scope
+
+Our claim is conditional in three ways, and we prefer to state them as conditions rather than to hide them behind a single averaged table.
+
+1. **Granularity is a hypothesis, not a measured variable.** We chose one coarse-grained and one fine-grained dataset, and we explain the crossover by prototype separability. DTD or Stanford Cars would test whether granularity, rather than dataset identity or image statistics, is the causal factor. If a third dataset breaks the pattern, the rule should be restated in terms of the diagnostic of §5.1, which is the quantity we actually measure, and granularity should be dropped as the explanation.
+2. **One backbone.** All results use ViT-B/32. Larger backbones have stronger text priors and are likely to shift the crossover point; whether the ordering of heads survives is an open question, not an assumption.
+3. **Statistics and budget.** Five seeds rule out non-parametric tests at $p<0.05$, and the epoch budget is coarse (10 for LoRA, 20/50 for the baselines). The gaps we rely on are three to five points, well above the seed noise of ±0.3, so we do not expect either limitation to reverse the ordering, but the exact magnitudes should be treated as approximate.
+
+### 5.3 Conclusion
+
+We asked when a language-initialized classifier helps in few-shot CLIP adaptation, and found that the answer is a property of the task rather than of CLIP. Visual LoRA is the common ingredient — it beats prompt learning and feature adapters on both datasets — but it pays off only with a classifier that matches the granularity of the classes: on CIFAR-100 text prototypes are best (81.30% frozen, 82.05% with prototype tuning), while on Flowers102 a random task-specific head is best (96.61%) and a frozen text head loses 5.19 points, falling below CoOp and CLIP-Adapter. The effect is stable across seeds, visible from the early epochs, and survives ablations on injection site, rank, update magnitude, and head learning rate. We summarize the finding as a two-number diagnostic — zero-shot versus 16-shot linear probe — that predicts which head will win, and we state the three hypotheses that the crossover implies so that they can be tested on further datasets.
+
+## References
+
+- Gao, P., Geng, S., Zhang, R., Ma, T., Fang, R., Zhang, Y., Li, H., Qiao, Y. (2024). CLIP-Adapter: Better vision-language models with feature adapters. *International Journal of Computer Vision*.
+- Houlsby, N., Giurgiu, A., Jastrzebski, S., Morrone, B., De Laroussilhe, Q., Gesmundo, A., Attariyan, M., Gelly, S. (2019). Parameter-efficient transfer learning for NLP. *ICML*.
+- Hu, E. J., Shen, Y., Wallis, P., Allen-Zhu, Z., Li, Y., Wang, S., Wang, L., Chen, W. (2022). LoRA: Low-rank adaptation of large language models. *ICLR*.
+- Jia, M., Tang, L., Chen, B.-C., Cardie, C., Belongie, S., Hariharan, B., Lim, S.-N. (2022). Visual prompt tuning. *ECCV*.
+- Khattak, M. U., Ferrandes, H. R., Naseer, M., Khan, S., Khan, F. S., Khan, S. (2023). MaPLe: Multi-modal prompt learning. *CVPR*.
+- Krizhevsky, A. (2009). Learning multiple layers of features from tiny images. Technical report, University of Toronto.
+- Nilsback, M.-E., Zisserman, A. (2008). Automated flower classification over a large number of classes. *ICVGIP*.
+- Radford, A., Kim, J. W., Hallacy, C., Ramesh, A., Goh, G., Agarwal, S., Sastry, G., Askell, A., Mishkin, P., Clark, J., Krueger, G., Sutskever, I. (2021). Learning transferable visual models from natural language supervision. *ICML*.
+- Shu, M., Nie, W., Huang, D.-A., Yu, Z., Goldstein, T., Anandkumar, A., Xiao, C. (2022). Test-time prompt tuning for zero-shot generalization in vision-language models. *NeurIPS*.
+- Zhang, R., Fang, R., Zhang, W., Gao, P., Li, K., Dai, J., Qiao, Y., Li, H. (2022). Tip-Adapter: Training-free adaption of CLIP for few-shot classification. *ECCV*.
+- Zhou, K., Yang, J., Loy, C. C., Liu, Z. (2022a). Learning to prompt for vision-language models. *International Journal of Computer Vision*.
+- Zhou, K., Yang, J., Loy, C. C., Liu, Z. (2022b). Conditional prompt learning for vision-language models. *CVPR*.
+
 ---
 
 ## 待办（写作层面）
@@ -262,3 +301,5 @@ We state these as hypotheses supported by two datasets; §4.8 lists the addition
 - Fig. 2 / Fig. 3 目前引用的是旧协议（5 轮）数据，若重跑 data-efficiency 需同步 §4.6。
 - §3.4 的“baselines 的预算也用 val 选”已在 §4.1 给出对应数字（CoOp 20/40ep、Adapter 20/50ep）；数字来自 5 seeds 的选定预算，备选预算只有 3 seeds。
 - 若补 text-tower LoRA 消融，§3.2 的“不适配文本塔”需要改成“默认不适配，附录给出对照”。
+- 参考文献目前是手写条目（`## References`），投稿前需换成 BibTeX（`refs.bib`）并核对卷期页码。
+- §5.1 的“两数诊断”目前在两个数据集上成立；第三个数据集（DTD 或 Stanford Cars）若不符，需把规则改写成以诊断量为准、粒度只作解释。
