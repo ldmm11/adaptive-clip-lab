@@ -124,7 +124,7 @@ def build_expectations():
         exp.append((f"image NN sim {label}", float(row.image_nn_sim), (3,)))
 
     anatomy = load("error_anatomy_summary.csv")
-    for dataset, label in [("cifar100", "CIFAR"), ("flowers102", "Flowers")]:
+    for dataset, label in [("cifar100", "CIFAR"), ("flowers102", "Flowers"), ("dtd", "DTD")]:
         row = anatomy[anatomy.dataset == dataset].iloc[0]
         exp.append((f"逐类 Spearman rho {label}", float(row.spearman_rho), (3,)))
         exp.append((f"逐类 Spearman p {label}", float(row.spearman_p), (2,)))

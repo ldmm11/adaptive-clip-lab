@@ -37,6 +37,7 @@ from run_linear_probe import few_shot_split_indices, get_classes, get_features  
 DATASETS = [
     ("cifar100", "data/cifar100", ""),
     ("flowers102", "data/flowers102", "data/flowers102/classes.json"),
+    ("dtd", "data/dtd", "data/dtd/classes.json"),
 ]
 SEEDS = [0, 1, 2, 3, 4]
 
@@ -187,7 +188,7 @@ def main():
         writer.writerows(summary)
     print(f"Saved: {summary_csv}")
 
-    fig, axes = plt.subplots(1, 2, figsize=(10.5, 4.0), sharey=True)
+    fig, axes = plt.subplots(1, len(scatter), figsize=(5.2 * len(scatter), 4.0), sharey=True)
     for ax, (dataset, data) in zip(axes, scatter.items()):
         ax.scatter(data["text_nn"], data["delta"], s=22, alpha=0.75)
         ax.axhline(0.0, color="gray", linestyle="--", linewidth=1.0)
