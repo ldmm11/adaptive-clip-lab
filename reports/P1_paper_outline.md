@@ -7,6 +7,15 @@
 
 ---
 
+## 当前状态（2026-12-22 晚，以 `P1_draft.md` 为准）
+
+- 已并入：DTD 第三数据集（诊断 + 40 个 val run + 提示词敏感性 + 逐类解剖 + 附录 B 验证曲线）、诊断量 shots 扫描（Figure 4：NCM 与线性探针两面板，每类 4 张即稳定）、模拟审稿与 rebuttal 素材（`reports/review_simulation.md`）、Holm 校正敏感性检查（`experiments/results/paired_tests_holm.md`）。
+- 进行中：text-tower LoRA 消融（`run_text_lora_val.py`，另一会话），完成后改 §3.2 的「不适配文本塔」并加附录表。
+- 未做：10 seeds；第四个数据集（Stanford Cars 等）；第二个 backbone；Flowers 文本头 η=1e-2。
+- 本文件 §7 的 P0/P1 清单保留历史状态，逐项完成情况以 `experiments/README.md` 台账为准。
+
+---
+
 ## 0. 一句话故事
 
 16-shot 下，CIFAR-100 线性头（74.77%）低于零样本（75.75%），文本原型头 + 视觉 LoRA 最强（冻结 81.30%，1e-4 微调 82.05%，val 选轮 / 10 轮）；Flowers102 反转，线性头（92.26%）远高于零样本（70.40%），随机头 + 视觉 LoRA 最强（96.61%），文本原型头只有 91.42%（1e-4 微调 93.62%）。视觉 LoRA 是共同成分，分类器必须匹配数据粒度。
