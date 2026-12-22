@@ -62,6 +62,7 @@ python scripts/prototype_alignment.py   # 文本原型 vs 16-shot 类均值（NC
 python scripts/error_anatomy.py         # 逐类 Δ(NCM − zero-shot) 与文本相似度相关 → error_anatomy.csv + 图
 python scripts/run_dtd_val.py           # DTD 第三数据集全套 val 协议（40 run，可续跑）
 python scripts/prompt_sensitivity.py    # 零样本提示词敏感性（三数据集）→ prompt_sensitivity.csv
+python scripts/per_seed_table.py        # 逐 seed Top-1 表（论文附录 A）→ 打印 Markdown
 ```
 
 完整实验命令（含 Flowers102、消融 A/B/C/C2/E、validation split）均记录在 `experiments/README.md` 第 4、6 节。
@@ -91,6 +92,7 @@ python scripts/prompt_sensitivity.py    # 零样本提示词敏感性（三数�
 | `run_dtd_val.py` | DTD 第三数据集驱动：LoRA 4 个分类头配置 + CoOp 20/40ep + CLIP-Adapter 20/50ep × 5 seeds，val 协议，按 (tag, seed) 续跑 |
 | `prompt_sensitivity.py` | 三个数据集的零样本提示词敏感性（通用模板 / 专用模板 / generic 集成），只读缓存特征 → `prompt_sensitivity.csv` |
 | `error_anatomy.py` | 逐类统计 zero-shot 与 NCM 的准确率差、与文本最近邻相似度的 Spearman 相关，判断类名失效是否集中在近似重名类 |
+| `per_seed_table.py` | 从结果 CSV 输出三个数据集的逐 seed Top-1 表（Markdown），供论文附录 A 使用；不做任何选择，只做展示 |
 
 ### 结果 CSV 约定
 
