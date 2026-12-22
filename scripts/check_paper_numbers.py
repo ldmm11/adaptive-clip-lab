@@ -116,6 +116,19 @@ def build_expectations():
         exp.append((f"高歧义类 Δ {label}", abs(float(row.mean_delta_high)), (2,)))
         exp.append((f"其余类 Δ {label}", abs(float(row.mean_delta_rest)), (2,)))
 
+    # 正文里引用的「逐 seed 区间」与「类名近似重名比例」
+    tf = cifar.loc[cifar.method == "lora_cifar_textF_val", "test_top1_at_best"] * PCT
+    rnd = head.loc[head.method == "lora_head_random_val", "top1"] * PCT
+    exp.append(("文本头冻结 CIFAR 最低 seed", tf.min(), (2,)))
+    exp.append(("文本头冻结 CIFAR 最高 seed", tf.max(), (2,)))
+    exp.append(("随机头 CIFAR 最低 seed", rnd.min(), (2,)))
+    exp.append(("随机头 CIFAR 最高 seed", rnd.max(), (2,)))
+
+    sep = load("text_separability.csv")
+    for dataset, label in [("cifar100", "CIFAR"), ("flowers102", "Flowers")]:
+        row = sep[sep.dataset == dataset].iloc[0]
+        exp.append((f"近似重名比例 {label}", float(row["frac_nn_gt_0.9"]) * PCT, (1,)))
+
     return exp
 
 
@@ -139,6 +152,8 @@ def build_deltas(values):
         ("最好头 − 最差头（CIFAR）", v["文本头 1e-4 CIFAR Top-1"] - v["随机头 CIFAR Top-1"], (2,)),
         ("NCM − zero-shot（CIFAR）", v["NCM CIFAR Top-1"] - v["zero-shot CIFAR Top-1"], (2,)),
         ("NCM − zero-shot（Flowers）", v["NCM Flowers Top-1"] - v["zero-shot Flowers Top-1"], (2,)),
+        ("文本头 1e-4 − CLIP-Adapter（CIFAR）", v["文本头 1e-4 CIFAR Top-1"] - v["CLIP-Adapter CIFAR Top-1"], (2,)),
+        ("Flowers 文本头微调增益", v["文本头 1e-4 Flowers Top-1"] - v["LoRA 文本头冻结 Flowers Top-1"], (2,)),
     ]
 
 
@@ -183,10 +198,52 @@ def check(draft_path):
     return 0
 
 
+def coverage(draft_path):
+    """列出草稿里出现、但没有 CSV 期望值覆盖的小数，用来抓“凭记忆写的数”。
+
+    覆盖不等于正确（覆盖只说明某个期望值按同一精度出现过），但未覆盖的小数
+    必须人工看一眼：要么补进 build_expectations / build_deltas，要么改成定性表述。
+    """
+    draft = Path(draft_path).read_text(encoding="utf-8")
+    # 去掉「§4.7」这类小节引用，避免把章节号当成数据
+    draft = re.sub(r"§\s*\d+(?:\.\d+)*", " ", draft)
+    expectations = build_expectations()
+    values = {label: value for label, value, _ in expectations}
+    rows = expectations + build_deltas(values)
+
+    known = set()
+    for _, value, decimals in rows:
+        if math.isnan(value):
+            continue
+        for d in decimals:
+            known.add(f"{abs(value):.{d}f}")
+
+    found = re.findall(r"(?<![\d.])(\d+\.\d+)(?![\d])", draft)
+    counts = {}
+    for item in found:
+        counts[item] = counts.get(item, 0) + 1
+    unknown = sorted(
+        ((k, v) for k, v in counts.items() if k not in known), key=lambda kv: (-kv[1], kv[0])
+    )
+
+    print(
+        f"草稿共 {len(found)} 个小数（去重 {len(counts)} 个）；"
+        f"被校验覆盖 {len(counts) - len(unknown)} 个，未覆盖 {len(unknown)} 个。\n"
+    )
+    for key, cnt in unknown:
+        print(f"  [未覆盖] {key:>8s}  ×{cnt}")
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser(description="核对草稿数字与结果 CSV 是否一致")
     parser.add_argument("--draft", default="reports/P1_draft.md", help="草稿路径")
+    parser.add_argument(
+        "--coverage", action="store_true", help="只列出没有被 CSV 期望值覆盖的小数"
+    )
     args = parser.parse_args()
+    if args.coverage:
+        sys.exit(coverage(args.draft))
     sys.exit(check(args.draft))
 
 
