@@ -124,12 +124,19 @@ def build_expectations():
         exp.append((f"image NN sim {label}", float(row.image_nn_sim), (3,)))
 
     anatomy = load("error_anatomy_summary.csv")
+    per_class = load("error_anatomy.csv")
     for dataset, label in [("cifar100", "CIFAR"), ("flowers102", "Flowers"), ("dtd", "DTD")]:
         row = anatomy[anatomy.dataset == dataset].iloc[0]
         exp.append((f"逐类 Spearman rho {label}", float(row.spearman_rho), (3,)))
         exp.append((f"逐类 Spearman p {label}", float(row.spearman_p), (2,)))
         exp.append((f"高歧义类 Δ {label}", abs(float(row.mean_delta_high)), (2,)))
         exp.append((f"其余类 Δ {label}", abs(float(row.mean_delta_rest)), (2,)))
+        exp.append((f"整体逐类平均 Δ {label}", abs(float(row.mean_delta)), (2,)))
+        deltas = per_class.loc[per_class.dataset == dataset, "delta_ncm_minus_zs"]
+        exp.append((f"逐类 Δ 中位数 {label}", abs(float(deltas.median())), (2,)))
+        exp.append((f"逐类 Δ>0 比例 {label}", float((deltas > 0).mean() * PCT), (1,)))
+        if dataset == "flowers102":
+            exp.append((f"逐类 Δ 最大值 {label}", float(deltas.max()), (1,)))
 
     # 正文里引用的「逐 seed 区间」与「类名近似重名比例」
     tf = cifar.loc[cifar.method == "lora_cifar_textF_val", "test_top1_at_best"] * PCT
