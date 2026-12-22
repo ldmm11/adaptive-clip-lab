@@ -58,6 +58,7 @@ python scripts/plot_curves.py
 python scripts/check_paper_numbers.py   # 核对 P1_draft.md 的数字与结果 CSV 是否一致（提交前必跑）
 python scripts/text_separability.py     # 类名文本相似度（CIFAR vs Flowers）→ text_separability.csv/.md
 python scripts/prototype_alignment.py   # 文本原型 vs 16-shot 类均值（NCM）→ prototype_alignment.csv
+python scripts/error_anatomy.py         # 逐类 Δ(NCM − zero-shot) 与文本相似度相关 → error_anatomy.csv + 图
 ```
 
 完整实验命令（含 Flowers102、消融 A/B/C/C2/E、validation split）均记录在 `experiments/README.md` 第 4、6 节。
@@ -83,6 +84,7 @@ python scripts/prototype_alignment.py   # 文本原型 vs 16-shot 类均值（NC
 | `run_shots_val.py` | 数据效率驱动：shots∈{1,2,4,8,16} × seeds，val 协议，可续跑；产出 `shots_val.csv` 等 |
 | `text_separability.py` | 类名文本原型的两两余弦相似度（最近邻均值、>0.9 比例、最相似类名对），用于检验「细粒度类名更挤」假设 |
 | `prototype_alignment.py` | 文本原型 vs 16-shot 类均值（NCM）的 Top-1、对齐度、文本/图像最近邻相似度，用于定位语言先验失效的原因 |
+| `error_anatomy.py` | 逐类统计 zero-shot 与 NCM 的准确率差、与文本最近邻相似度的 Spearman 相关，判断类名失效是否集中在近似重名类 |
 
 ### 结果 CSV 约定
 

@@ -570,6 +570,28 @@ python scripts/plot_data_efficiency.py   # 重新生成 reports/figures/data_eff
 3. 这也解释了头选择的排序：CIFAR 文本头从「和 NCM 一样好」的起点出发，所以最好；Flowers 随机头能利用 NCM 已经证明存在的可分性。
 4. 输出：`experiments/results/text_separability.csv`、`text_separability.md`、`prototype_alignment.csv`；§4.7 Table 5 与 §5.1 诊断已按此改写，`check_paper_numbers.py` 已纳入这些数字。
 
+#### 逐类误差解剖（2026-12-22）
+
+`scripts/error_anatomy.py` 把「NCM − zero-shot」拆到类级别，检验类名失效是否集中在近似重名的类上（只用缓存特征，5 seeds 取平均）。
+
+```powershell
+.\.venv\Scripts\python.exe scripts\error_anatomy.py
+# 输出：experiments/results/error_anatomy.csv、error_anatomy_summary.md、reports/figures/error_anatomy.png/pdf
+```
+
+| 数据集 | 平均 zero-shot | 平均 NCM | 平均 Δ | ρ(Δ, 文本最近邻相似度) | 高歧义 11 类 Δ | 其余 Δ |
+|---|---:|---:|---:|---|---:|---:|
+| CIFAR-100 | 75.75 | 75.18 | −0.57 | 0.036（p=0.72） | +1.27 | −0.80 |
+| Flowers102 | 69.56 | 94.86 | **+25.30** | 0.068（p=0.50） | +49.53 | **+22.38** |
+
+（此表按类等权平均，与按样本加权的整体准确率略有差异：Flowers 整体是 70.40 / 93.63。）
+
+结论：
+1. **类名失效与「名字有多像」基本无关**：两数据集的 Spearman 相关都接近 0（p>0.5），散点图（`error_anatomy.png`）是平坦的云。
+2. **Flowers 上的失效是普遍的，不只是重名**：即使排除最近邻相似度最高的 10% 类，剩余类的 NCM 仍比类名高 22.38；高歧义类更高（+49.53），但只是程度差异，不是来源差异。
+3. **CIFAR 上方向相反且很小**：整体 Δ=−0.57，只有少量类（如 crocodile、leopard）出现「数据略胜类名」。
+4. 因此 §4.7 的解释应是「类名与图像结构整体不匹配」，而不是「部分类名撞车」。这条分析**尚未并入 `P1_draft.md`**（避免与 DTD 分支的 §4.7 编辑冲突），待 DTD 结果落地后一起合并。
+
 ---
 
 ## 5. 关键结论（当前可写进论文的版本）

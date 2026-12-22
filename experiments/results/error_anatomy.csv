@@ -1,0 +1,203 @@
+dataset,class,zs_acc,ncm_acc,delta_ncm_minus_zs,text_nn_sim,delta_rank
+cifar100,crocodile,17.0,62.4,45.4,0.8144,1
+cifar100,porcupine,27.0,47.4,20.4,0.7846,2
+cifar100,leopard,38.0,56.4,18.4,0.8683,3
+cifar100,flatfish,35.0,53.4,18.4,0.7654,4
+cifar100,oak tree,59.0,75.2,16.2,0.888,5
+cifar100,caterpillar,58.0,74.2,16.2,0.854,6
+cifar100,forest,52.0,66.6,14.6,0.8132,7
+cifar100,beaver,22.0,36.6,14.6,0.8467,8
+cifar100,trout,64.0,78.2,14.2,0.831,9
+cifar100,woman,75.0,88.8,13.8,0.9367,10
+cifar100,streetcar,69.0,82.2,13.2,0.8239,11
+cifar100,lizard,43.0,55.0,12.0,0.8529,12
+cifar100,bowl,55.0,65.6,10.6,0.89,13
+cifar100,couch,72.0,80.2,8.2,0.8535,14
+cifar100,aquarium fish,83.0,90.6,7.6,0.831,15
+cifar100,man,69.0,76.4,7.4,0.8944,16
+cifar100,skunk,70.0,76.6,6.6,0.7639,17
+cifar100,castle,82.0,88.2,6.2,0.8357,18
+cifar100,skyscraper,83.0,88.6,5.6,0.8066,19
+cifar100,sea,83.0,88.4,5.4,0.8169,20
+cifar100,ray,49.0,54.2,5.2,0.7293,21
+cifar100,baby,74.0,78.6,4.6,0.8606,22
+cifar100,keyboard,85.0,89.4,4.4,0.7878,23
+cifar100,spider,70.0,74.2,4.2,0.8444,24
+cifar100,poppy,82.0,85.8,3.8,0.8499,25
+cifar100,raccoon,54.0,56.8,2.8,0.8527,26
+cifar100,cockroach,76.0,78.6,2.6,0.8262,27
+cifar100,lobster,46.0,48.4,2.4,0.8715,28
+cifar100,rose,82.0,84.4,2.4,0.8499,29
+cifar100,wardrobe,91.0,93.4,2.4,0.7744,30
+cifar100,tractor,89.0,91.2,2.2,0.8392,31
+cifar100,maple tree,48.0,50.2,2.2,0.888,32
+cifar100,train,90.0,91.8,1.8,0.8747,33
+cifar100,cloud,80.0,81.6,1.6,0.7971,34
+cifar100,lion,87.0,88.4,1.4,0.8954,35
+cifar100,cup,83.0,84.2,1.2,0.89,36
+cifar100,wolf,76.0,76.8,0.8,0.8789,37
+cifar100,otter,37.0,37.8,0.8,0.8467,38
+cifar100,pear,84.0,84.6,0.6,0.8671,39
+cifar100,snake,75.0,75.6,0.6,0.8597,40
+cifar100,whale,63.0,63.4,0.4,0.8984,41
+cifar100,rabbit,68.0,68.4,0.4,0.8417,42
+cifar100,pickup truck,96.0,96.0,0.0,0.8392,43
+cifar100,orchid,92.0,91.8,-0.2,0.8119,44
+cifar100,bottle,95.0,94.8,-0.2,0.8628,45
+cifar100,motorcycle,97.0,96.6,-0.4,0.8965,46
+cifar100,plate,88.0,87.4,-0.6,0.8636,47
+cifar100,tank,93.0,92.0,-1.0,0.821,48
+cifar100,bed,94.0,92.8,-1.2,0.8508,49
+cifar100,mushroom,79.0,77.6,-1.4,0.7812,50
+cifar100,apple,96.0,94.2,-1.8,0.8671,51
+cifar100,orange,99.0,97.2,-1.8,0.7742,52
+cifar100,worm,84.0,82.0,-2.0,0.8597,53
+cifar100,sunflower,96.0,93.8,-2.2,0.8142,54
+cifar100,bear,67.0,64.6,-2.4,0.8666,55
+cifar100,can,91.0,88.4,-2.6,0.8628,56
+cifar100,lawn mower,93.0,90.2,-2.8,0.8239,57
+cifar100,bus,82.0,79.0,-3.0,0.8747,58
+cifar100,television,90.0,87.0,-3.0,0.81,59
+cifar100,mountain,95.0,92.0,-3.0,0.8132,60
+cifar100,road,96.0,92.8,-3.2,0.7996,61
+cifar100,rocket,92.0,88.8,-3.2,0.7643,62
+cifar100,tiger,70.0,66.8,-3.2,0.8954,63
+cifar100,house,93.0,89.8,-3.2,0.8357,64
+cifar100,dolphin,65.0,61.6,-3.4,0.8984,65
+cifar100,sweet pepper,84.0,80.6,-3.4,0.8131,66
+cifar100,chair,99.0,95.2,-3.8,0.8535,67
+cifar100,palm tree,90.0,86.0,-4.0,0.8691,68
+cifar100,dinosaur,78.0,74.0,-4.0,0.8224,69
+cifar100,willow tree,57.0,53.0,-4.0,0.7681,70
+cifar100,mouse,45.0,40.8,-4.2,0.8433,71
+cifar100,elephant,89.0,84.6,-4.4,0.8363,72
+cifar100,bicycle,96.0,91.6,-4.4,0.8965,73
+cifar100,snail,75.0,69.6,-5.4,0.8262,74
+cifar100,turtle,66.0,60.4,-5.6,0.8413,75
+cifar100,bridge,88.0,81.2,-6.8,0.7798,76
+cifar100,shark,69.0,61.8,-7.2,0.8815,77
+cifar100,clock,95.0,87.6,-7.4,0.8217,78
+cifar100,chimpanzee,91.0,83.2,-7.8,0.7937,79
+cifar100,cattle,89.0,80.8,-8.2,0.8246,80
+cifar100,hamster,89.0,80.4,-8.6,0.8433,81
+cifar100,tulip,80.0,71.4,-8.6,0.847,82
+cifar100,plain,94.0,85.0,-9.0,0.7857,83
+cifar100,squirrel,58.0,48.8,-9.2,0.8527,84
+cifar100,girl,74.0,64.6,-9.4,0.9367,85
+cifar100,table,91.0,81.6,-9.4,0.8247,86
+cifar100,bee,85.0,75.6,-9.4,0.8473,87
+cifar100,lamp,82.0,72.4,-9.6,0.8173,88
+cifar100,crab,72.0,62.2,-9.8,0.8715,89
+cifar100,fox,87.0,76.4,-10.6,0.8789,90
+cifar100,kangaroo,82.0,71.4,-10.6,0.8109,91
+cifar100,butterfly,88.0,77.2,-10.8,0.831,92
+cifar100,camel,90.0,76.8,-13.2,0.8363,93
+cifar100,telephone,91.0,77.8,-13.2,0.8217,94
+cifar100,shrew,53.0,38.6,-14.4,0.8185,95
+cifar100,boy,76.0,60.0,-16.0,0.8844,96
+cifar100,beetle,75.0,58.2,-16.8,0.8473,97
+cifar100,possum,64.0,42.6,-21.4,0.7995,98
+cifar100,pine tree,79.0,57.0,-22.0,0.8691,99
+cifar100,seal,66.0,43.8,-22.2,0.8248,100
+flowers102,silverbush,0.0,100.0,100.0,0.7393,1
+flowers102,tree mallow,0.0,100.0,100.0,0.9286,2
+flowers102,pelargonium,0.0,100.0,100.0,0.8977,3
+flowers102,prince of wales feathers,0.0,100.0,100.0,0.6074,4
+flowers102,bishop of llandaff,0.0,98.65,98.65,0.5973,5
+flowers102,thorn apple,0.0,98.6,98.6,0.7424,6
+flowers102,cape flower,1.14,98.86,97.73,0.8106,7
+flowers102,hard-leaved pocket orchid,2.5,100.0,97.5,0.8625,8
+flowers102,colt's foot,0.0,97.01,97.01,0.6755,9
+flowers102,ball moss,0.0,96.15,96.15,0.6818,10
+flowers102,great masterwort,0.0,96.11,96.11,0.7632,11
+flowers102,watercress,0.0,96.1,96.1,0.7134,12
+flowers102,bolero deep blue,0.0,94.0,94.0,0.525,13
+flowers102,globe-flower,4.76,95.24,90.48,0.808,14
+flowers102,mallow,2.17,88.26,86.09,0.9286,15
+flowers102,fritillary,16.9,96.34,79.44,0.6735,16
+flowers102,marigold,23.4,100.0,76.6,0.9756,17
+flowers102,geranium,23.4,100.0,76.6,0.8977,18
+flowers102,pink primrose,25.0,100.0,75.0,0.7527,19
+flowers102,artichoke,22.41,96.21,73.79,0.7787,20
+flowers102,english marigold,26.67,99.11,72.44,0.9756,21
+flowers102,cautleya spicata,30.0,100.0,70.0,0.564,22
+flowers102,sword lily,0.0,69.45,69.45,0.8884,23
+flowers102,desert-rose,41.86,97.21,55.35,0.8035,24
+flowers102,fire lily,45.0,100.0,55.0,0.8884,25
+flowers102,blackberry lily,46.43,100.0,53.57,0.7734,26
+flowers102,tree poppy,52.38,99.52,47.14,0.8901,27
+flowers102,siam tulip,61.9,100.0,38.1,0.7996,28
+flowers102,sweet william,50.77,83.69,32.92,0.7026,29
+flowers102,pink-yellow dahlia?,69.66,100.0,30.34,0.7994,30
+flowers102,mexican petunia,66.13,92.58,26.45,0.9598,31
+flowers102,bromelia,76.74,97.67,20.93,0.7594,32
+flowers102,bougainvillea,74.07,93.33,19.26,0.771,33
+flowers102,orange dahlia,80.85,100.0,19.15,0.7994,34
+flowers102,corn poppy,80.95,100.0,19.05,0.8929,35
+flowers102,bearded iris,76.47,95.29,18.82,0.7882,36
+flowers102,mexican aster,75.0,92.0,17.0,0.7012,37
+flowers102,windflower,85.29,100.0,14.71,0.8106,38
+flowers102,wallflower,84.66,98.75,14.09,0.7752,39
+flowers102,garden phlox,76.0,88.0,12.0,0.7858,40
+flowers102,globe thistle,88.0,100.0,12.0,0.814,41
+flowers102,magnolia,88.37,100.0,11.63,0.7896,42
+flowers102,love in the mist,88.46,100.0,11.54,0.4938,43
+flowers102,water lily,86.78,97.7,10.92,0.9127,44
+flowers102,barbeton daisy,83.18,93.83,10.65,0.8191,45
+flowers102,gaura,87.23,97.02,9.79,0.6248,46
+flowers102,canna lily,70.97,80.65,9.68,0.7637,47
+flowers102,toad lily,90.48,100.0,9.52,0.7142,48
+flowers102,red ginger,90.91,100.0,9.09,0.6835,49
+flowers102,alpine sea holly,91.3,100.0,8.7,0.7267,50
+flowers102,cyclamen,85.07,91.49,6.42,0.7285,51
+flowers102,stemless gentian,93.48,99.13,5.65,0.6419,52
+flowers102,monkshood,84.62,90.0,5.38,0.6026,53
+flowers102,trumpet creeper,78.95,84.21,5.26,0.7573,54
+flowers102,foxglove,90.85,96.06,5.21,0.7448,55
+flowers102,snapdragon,82.09,87.16,5.07,0.7524,56
+flowers102,lotus,92.31,97.26,4.96,0.9127,57
+flowers102,ruby-lipped cattleya,96.36,100.0,3.64,0.6764,58
+flowers102,oxeye daisy,96.55,100.0,3.45,0.8191,59
+flowers102,rose,95.36,98.15,2.78,0.8172,60
+flowers102,columbine,77.27,79.7,2.42,0.6225,61
+flowers102,gazania,94.83,97.24,2.41,0.7613,62
+flowers102,hibiscus,91.89,93.87,1.98,0.8172,63
+flowers102,wild pansy,98.46,100.0,1.54,0.8082,64
+flowers102,morning glory,93.1,94.48,1.38,0.7482,65
+flowers102,purple coneflower,98.46,98.46,0.0,0.73,66
+flowers102,bird of paradise,98.46,98.46,0.0,0.7371,67
+flowers102,osteospermum,100.0,100.0,0.0,0.7613,68
+flowers102,giant white arum lily,100.0,100.0,0.0,0.6816,69
+flowers102,sunflower,100.0,100.0,0.0,0.8142,70
+flowers102,yellow iris,100.0,100.0,0.0,0.7882,71
+flowers102,spear thistle,100.0,100.0,0.0,0.814,72
+flowers102,passion flower,100.0,100.0,0.0,0.765,73
+flowers102,moon orchid,100.0,100.0,0.0,0.8625,74
+flowers102,frangipani,100.0,100.0,0.0,0.7896,75
+flowers102,king protea,100.0,100.0,0.0,0.7787,76
+flowers102,poinsettia,100.0,100.0,0.0,0.8098,77
+flowers102,carnation,100.0,100.0,0.0,0.8139,78
+flowers102,grape hyacinth,100.0,100.0,0.0,0.6775,79
+flowers102,black-eyed susan,100.0,100.0,0.0,0.7825,80
+flowers102,daffodil,97.44,97.44,-0.0,0.7932,81
+flowers102,bee balm,93.48,93.04,-0.43,0.7243,82
+flowers102,californian poppy,98.78,98.29,-0.49,0.8929,83
+flowers102,pincushion flower,92.31,91.79,-0.51,0.8052,84
+flowers102,blanket flower,100.0,99.31,-0.69,0.7319,85
+flowers102,clematis,97.83,96.52,-1.3,0.7629,86
+flowers102,camellia,83.1,81.41,-1.69,0.7874,87
+flowers102,anthurium,100.0,98.12,-1.88,0.7505,88
+flowers102,japanese anemone,97.14,94.86,-2.29,0.7457,89
+flowers102,hippeastrum,100.0,97.5,-2.5,0.7343,90
+flowers102,azalea,98.68,95.79,-2.89,0.7628,91
+flowers102,peruvian lily,91.94,88.39,-3.55,0.6542,92
+flowers102,spring crocus,95.45,90.91,-4.55,0.7778,93
+flowers102,tiger lily,96.0,91.2,-4.8,0.8705,94
+flowers102,lenten rose,97.87,91.91,-5.96,0.6847,95
+flowers102,primula,91.78,84.93,-6.85,0.7545,96
+flowers102,petunia,62.61,53.87,-8.74,0.9598,97
+flowers102,common dandelion,100.0,90.83,-9.17,0.8003,98
+flowers102,buttercup,100.0,89.8,-10.2,0.7748,99
+flowers102,balloon flower,93.1,82.76,-10.34,0.7186,100
+flowers102,sweet pea,86.11,68.33,-17.78,0.7524,101
+flowers102,canterbury bells,85.0,66.0,-19.0,0.6899,102
