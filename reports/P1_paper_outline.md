@@ -304,6 +304,13 @@
 - 10 个 epoch 预算下，文本头在 Flowers 上仍然低 5.19（91.42 vs 96.61），并且 val 曲线的差距从第 2 轮就存在、之后保持平行；
 - 因此“语言先验在细粒度上不够强”成立，但机制更像“文本原型本身不可分”，而不是“优化不稳定”。
 
+#### 4.7.1 Per-class anatomy（2026-12-22 新增，已写进正文）
+
+- 逐类拆 $\Delta = \text{NCM} - \text{zero-shot}$（类等权平均，5 seeds）：ρ 与类名最近邻相似度 = 0.036（CIFAR，p=0.72）/ 0.067（Flowers，p=0.50），即**与名字有多像无关**。
+- Flowers：最像的 11 类 +49.53，其余 91 类仍 +22.38 → 失效是普遍的；CIFAR 同口径 +1.27 / −0.80。
+- 图：Fig. 4 = `reports/figures/error_anatomy.png`，双面板散点，正文有正式图注。
+- 措辞红线：写「类名与图像结构整体不匹配」，不要写「部分类名撞车」。
+
 ### 4.8 Discussion / Limitations
 
 - 两个数据集（CIFAR-100 粗粒度、Flowers102 细粒度）；还需要 DTD/Stanford Cars 扩展。
