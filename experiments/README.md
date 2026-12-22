@@ -719,6 +719,17 @@ python scripts/multiple_comparison.py   # 读 paired_tests.md 的 p(t) → exper
 - 不保留：CIFAR 文本头 1e-4 vs 冻结 +0.75（p_holm=0.063）；DTD 随机头 vs 冻结 +2.52（p_holm=0.30）、DTD 1e-4 vs 冻结 +1.73。
 - 解读：同一组 5 seeds 派生的成对对比高度相关，Holm 把它们当独立检验会过度保守；论文主对比（每数据集的随机头 vs 冻结文本头）按预设口径不做族校正。该表只作 rebuttal 敏感性检查，不写进正文数字。
 
+#### DTD 验证曲线（附录 B，2026-12-22）
+
+`scripts/plot_curves.py` 增加 dtd 支持与 `--no-annotate`（曲线末端聚集时标签会重叠），新增图 `reports/figures/dtd_epoch_curves.{png,pdf}`：
+
+```powershell
+python scripts/plot_curves.py experiments/results/curve_dtd_val.csv --validation experiments/results/validation_dtd.csv --name dtd_epoch_curves --tags lora_dtd_textF_val,lora_dtd_textft1e4_val,lora_dtd_textft1e2_val,lora_dtd_random_val --no-annotate
+```
+
+- 四个 LoRA 头 val 均值：epoch 3 起随机头每个 epoch 都是最高（随机 72.0 vs 1e-2 70.5 vs 1e-4 68.6 vs 冻结 65.8），冻结文本头每个 epoch 最低；四个头 val 都选第 10 轮。
+- 写入 `P1_draft.md` Appendix B 与 Figure B1；主图 `epoch_curves.png` 用原 tag 子集重出（默认值的写法未变）。
+
 ---
 
 ## 5. 关键结论（当前可写进论文的版本）

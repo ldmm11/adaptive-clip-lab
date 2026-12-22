@@ -23,10 +23,11 @@ import numpy as np
 import pandas as pd
 
 COLORS = cycle(["#2ca02c", "#d62728", "#1f77b4", "#ff7f0e", "#9467bd", "#8c564b"])
-ZERO_SHOT = {"cifar100": 75.75, "flowers102": 70.40}
+ZERO_SHOT = {"cifar100": 75.75, "flowers102": 70.40, "dtd": 50.85}
 TITLES = {
     "cifar100": "CIFAR-100 (coarse, 100 classes)",
     "flowers102": "Flowers102 (fine-grained, 102 classes)",
+    "dtd": "DTD (texture, 47 classes)",
 }
 
 
@@ -53,7 +54,7 @@ def load_validation(paths):
     return df
 
 
-def plot_panel(ax, curves, val, dataset):
+def plot_panel(ax, curves, val, dataset, annotate=True):
     ax.set_title(TITLES.get(dataset, dataset))
     for tag in sorted(curves["tag"].unique()):
         sub = curves[curves["tag"] == tag]
@@ -79,14 +80,15 @@ def plot_panel(ax, curves, val, dataset):
                     ep, test_mean, yerr=test_std if not np.isnan(test_std) else None,
                     fmt="o", color=color, markersize=6, capsize=3,
                 )
-                ax.annotate(
-                    f"test @ ep{int(ep)}: {test_mean:.2f}",
-                    (ep, test_mean),
-                    textcoords="offset points",
-                    xytext=(6, -14),
-                    fontsize=8,
-                    color=color,
-                )
+                if annotate:
+                    ax.annotate(
+                        f"test @ ep{int(ep)}: {test_mean:.2f}",
+                        (ep, test_mean),
+                        textcoords="offset points",
+                        xytext=(6, -14),
+                        fontsize=8,
+                        color=color,
+                    )
 
     zero = ZERO_SHOT.get(dataset)
     if zero is not None:
@@ -118,6 +120,11 @@ def main():
         ],
         help="按 val 选 epoch 的结果 CSV 列表",
     )
+    parser.add_argument(
+        "--no-annotate",
+        action="store_true",
+        help="不在测试点上标数值（曲线在末端聚集、标签会重叠时用，数值看图例或 validation CSV）",
+    )
     parser.add_argument("--out-dir", default="reports/figures")
     parser.add_argument("--name", default="epoch_curves")
     parser.add_argument(
@@ -138,14 +145,14 @@ def main():
     val_paths = [Path(p) for p in args.validation if Path(p).exists()]
     val = load_validation(val_paths) if val_paths else pd.DataFrame()
 
-    datasets = [d for d in ("cifar100", "flowers102") if d in set(curves["dataset"])]
+    datasets = [d for d in ("cifar100", "flowers102", "dtd") if d in set(curves["dataset"])]
     fig, axes = plt.subplots(
         1, len(datasets), figsize=(6 * len(datasets), 4.6), constrained_layout=True
     )
     axes = np.atleast_1d(axes)
     for ax, dataset in zip(axes, datasets):
         panel_val = val[val["dataset"] == dataset] if not val.empty else val
-        plot_panel(ax, curves[curves["dataset"] == dataset], panel_val, dataset)
+        plot_panel(ax, curves[curves["dataset"] == dataset], panel_val, dataset, annotate=not args.no_annotate)
 
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)

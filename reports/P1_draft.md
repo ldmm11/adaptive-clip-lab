@@ -398,6 +398,16 @@ Two patterns are worth naming. First, the sign of the gaps we rely on holds on e
 
 ---
 
+## Appendix B. Validation curves on DTD
+
+Figure B1 shows the validation top-1 of the four visual-LoRA heads on DTD over the 10 training epochs (mean ± standard deviation over five seeds, shaded band); the dot at each curve's right end marks the test accuracy at the validation-selected epoch, which is epoch 10 for all four heads. The head ordering is not a late-training effect: on average over seeds the random head has the highest validation accuracy at every epoch from epoch 3 onward, and the frozen text head has the lowest at every epoch. The two text-head learning rates lie close together throughout, ahead of the frozen head and below the random head.
+
+![Figure B1](figures/dtd_epoch_curves.png)
+
+**Figure B1: Validation curves of the four classifier heads with visual LoRA on DTD.** Horizontal axis: training epoch; vertical axis: validation top-1 accuracy, averaged over five seeds with standard deviations shaded; the dashed line is zero-shot (50.85). Curves end at the validation-selected epoch (10); the dots are the test accuracies at that epoch from Table 4c. Artifact: `plot_curves.py` on `experiments/results/curve_dtd_val.csv` and `validation_dtd.csv`.
+
+---
+
 ## 待办（写作层面）
 
 - Fig. 1–5 均已有正式图注并内嵌图片引用（`figures/fig1_method.png`、`data_efficiency.png`、`pareto_cross_dataset.png`、`diagnostic_shots.png`、`error_anatomy.png`），图注只描述图上真实画出的元素（Fig. 3 三个 panel 的纵轴范围各自独立，zero-shot 是水平参考线而非 0 参数点）。
