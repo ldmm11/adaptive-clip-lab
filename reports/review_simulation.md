@@ -25,7 +25,7 @@
 | 1.3 | **epoch 预算选择不充分**：LoRA 只扫到 10ep、CoOp 20/40、Adapter 20/50，且「选到最后一轮」是否意味着欠拟合？ | Minor | 全部 40 个 DTD run、CIFAR 25 个 data-efficiency run 都选到最后一个 epoch，说明预算上限而非早停；旧 5 轮 Flowers 的「崩溃」已作废并在草稿中说明。 | 可答；讨论中注明 coarse budget |
 | 1.4 | **prompt 只有一条**：`a photo of a {class}.`，CLIP 原文用 80 模板集成，zero-shot 可能被低估，从而夸大诊断量与头选择差距。 | Major→已部分回应 | `prompt_sensitivity.csv`：generic 7 模板集成 CIFAR +0.36（76.11）、Flowers +0.55（70.95）、DTD +1.92（52.77）；最优专用模板 Flowers +1.45（71.85）、DTD +4.95（55.80）。**诊断量符号在各自最优模板下不变**：CIFAR −0.93、Flowers +21.78、DTD +12.73。 | 可答；注意 DTD 对模板最敏感，正文已注明 |
 | 1.5 | **val 选轮是否泄漏测试集**：预算（20/40、20/50）也看 val，但 val 与 test 不同分布吗？ | Minor | §4.1：val 与 train 不重叠，test 只在最后评一次；预算按 val 选（例如 DTD Adapter 50ep val 72.36 > 20ep 71.92；CoOp 40ep val 69.47 > 20ep 69.20）。 | 可答 |
-| 1.6 | **16-shot 的线性探针/LogReg 正则没调**；NCM 作为诊断过于简单，用它代表「16-shot 可学到的分类器」是否太弱？ | Medium | 16-shot linear probe 与 NCM 在三数据集上差 ≤1.4 分（CIFAR 74.77 vs 75.18；Flowers 92.26 vs 93.63；DTD 69.50 vs 68.53，Table 5 与 §5.1 已写明「两种 16-shot 分类器在我们的实验中一致到 1.4 分以内」）。 | 可答；可在附录补 linear probe 的 C 扫描（未做） |
+| 1.6 | **16-shot 的线性探针/LogReg 正则没调**；NCM 作为诊断过于简单，用它代表「16-shot 可学到的分类器」是否太弱？ | Medium | 16-shot linear probe 与 NCM 在三数据集上差 ≤1.4 分（CIFAR 74.77 vs 75.18；Flowers 92.26 vs 93.63；DTD 69.50 vs 68.53，Table 5 与 §5.1 已写明「两种 16-shot 分类器在我们的实验中一致到 1.4 分以内」）。另外 Figure 4 右图把诊断量的 shots 曲线对逻辑回归线性探针也重算了一遍：每个 shots × 数据集的符号都与 NCM 相同，4 shots/类起同样 5/5 seed 同号（`diagnostic_shots.csv` 的 `lp_delta` 列）。 | 可答；可在附录补 linear probe 的 C 扫描（未做） |
 | 1.7 | **CIFAR-100 的 16-shot linear probe 低于 zero-shot 可能是因为 loReg 弱，而不是数据不够** | Medium | 同上：full-data probe 84.57 说明特征可分；16-shot NCM 75.18 也低于 75.75；两个独立分类器同向说明是「16 张/类不足以从零学规则」。 | 可答 |
 
 ## 2. Reviewer 2（方法与新颖性）
@@ -33,7 +33,7 @@
 | # | 意见 | 严重度 | 现成证据 / 回答 | 状态 |
 |---|---|---|---|---|
 | 2.1 | **「视觉 LoRA + 换分类头」组件都不新**（LoRA、CLIP-Adapter、CoOp 均已发表），贡献是什么？ | Major（评分） | 定位是实证研究 + 诊断：系统比较三数据集、四种头、val 协议、5 seeds；给出两个无须训练的数字（zero-shot、16-shot NCM）预测头选择；并报告负结果（LoRA 在 DTD 不优于 Adapter；1e-2 学习率崩溃是 CIFAR 特有；LoRA 非普遍成分）。§2.5 Positioning 已写。 | 写作层面正面回应；不宣称新架构 |
-| 2.2 | **诊断规则是否只是事后叙事**？三个点总能画一条「分界线」，用它选 head 是循环论证。 | Major | 三点上符号一致（CIFAR −0.57，Flowers +23.23，DTD +17.68）；随 shots 增加，Δ 单调上升，且从 4 shots/类起 5/5 seed 符号与 16-shot 一致（`diagnostic_shots.csv`）。**仍是相关性证据**，需要第四数据集（未做，如 Stanford Cars / CIFAR-100-C）或 domain-shift 验证。 | 部分可答；诚实写进 Limitations |
+| 2.2 | **诊断规则是否只是事后叙事**？三个点总能画一条「分界线」，用它选 head 是循环论证。 | Major | 三点上符号一致（CIFAR −0.57，Flowers +23.23，DTD +17.68）；随 shots 增加，Δ 单调上升，且从 4 shots/类起 5/5 seed 符号与 16-shot 一致（`diagnostic_shots.csv`）；同一网格上逻辑回归线性探针给出完全相同的符号模式。**仍是相关性证据**，需要第四数据集（未做，如 Stanford Cars / CIFAR-100-C）或 domain-shift 验证。 | 部分可答；诚实写进 Limitations |
 | 2.3 | **机制未分离**：文本头好，是因为「语言先验初始化」本身，还是因为「分类器参数少（0 个）而不易过拟合」？ | Medium | §4.7 第 4 点已承认两个机制未分离（容量 vs 适配交互）；DTD 文本头 1e-4（文本头只有 24,111 个参数，也可塑）与随机头打平（+0.80，p=0.26）被用作「一旦允许文本头移动，语言分类器本身不比随机头差」的提示。 | 已写 Limitations；补实验：冻结随机头 + LoRA（CIFAR 有 79.43，Flowers 96.61 已说明随机头更好，但没做「冻结随机头」） |
 | 2.4 | **学习率 1e-2 在 CIFAR 上「崩」，为什么 DTD 不崩？** 结论是否只是 lr 规则未调好？ | Medium | CIFAR 文本头 1e-4 82.05、1e-2 77.57（比冻结 81.30 低 3.73）；DTD 1e-2 71.34 vs 冻结 71.06（+0.28，n.s.），没崩。Flowers 未跑 1e-2（只跑了 1e-4 93.62）。草稿 §4.5 已把「1e-2 崩溃」限定为 CIFAR 特有，DTD 作为反例。 | 已改措辞；审稿人可能要求 Flowers 补 1e-2（便宜，可补） |
 | 2.5 | **为什么没有 SVBP / Tip-Adapter / MaPLe 等更强基线？** | Minor | 选了三类代表：prompt（CoOp）、feature adapter（CLIP-Adapter）、线性头、LoRA；Tip-Adapter 属于 training-free 缓存方法，预算和设定不同。可以在 Related Work 说明选择理由。 | 写作补一句 |

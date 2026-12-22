@@ -2,7 +2,8 @@
 
 论文的诊断量用 16-shot NCM 与 zero-shot 比较。本脚本只读缓存特征（CPU 即可），
 在同样 5 seeds 的少样本划分下，把 NCM 的 shots 从 1 扫到 16，看「符号」从多少
-张图开始稳定：若 1-shot 就已分对方向，诊断的代价可以进一步降到每类一张图。
+张图开始稳定。同时对同一划分拟合逻辑回归线性头（与 NCM 互为对照，检验结论
+不依赖「类均值」这一具体分类器）。
 
 用法：
     python scripts/diagnostic_shots.py
@@ -13,9 +14,17 @@ import csv
 import sys
 from pathlib import Path
 
+import warnings
+
 import numpy as np
 import open_clip
 import torch
+from sklearn.exceptions import ConvergenceWarning
+from sklearn.linear_model import LogisticRegression
+
+warnings.filterwarnings("ignore", category=FutureWarning)
+warnings.filterwarnings("ignore", category=UserWarning)
+warnings.filterwarnings("ignore", category=ConvergenceWarning)
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -82,6 +91,9 @@ def main():
                     means[c] = sub_feats[sub_labels == c].mean(dim=0)
                 means = normalize(means)
                 ncm = accuracy(test_feats @ means.t(), test_labels) * 100
+                clf = LogisticRegression(max_iter=1000, C=1.0)
+                clf.fit(sub_feats.numpy(), sub_labels.numpy())
+                lp = (clf.predict(test_feats.numpy()) == test_labels.numpy()).mean() * 100
                 rows.append(
                     {
                         "model": args.model,
@@ -90,14 +102,19 @@ def main():
                         "shots": shots,
                         "seed": seed,
                         "ncm_top1": round(ncm, 2),
+                        "lp_top1": round(lp, 2),
                         "zero_shot_top1": round(zero_shot, 2),
                         "delta": round(ncm - zero_shot, 2),
+                        "lp_delta": round(lp - zero_shot, 2),
                     }
                 )
             sel = [r["ncm_top1"] for r in rows if r["dataset"] == dataset and r["shots"] == shots]
+            sel_lp = [r["lp_top1"] for r in rows if r["dataset"] == dataset and r["shots"] == shots]
             print(
                 f"{dataset}: shots={shots:2d} NCM={np.mean(sel):.2f}±{np.std(sel):.2f} "
-                f"delta={np.mean(sel) - zero_shot:+.2f}"
+                f"delta={np.mean(sel) - zero_shot:+.2f} | "
+                f"LP={np.mean(sel_lp):.2f}±{np.std(sel_lp):.2f} "
+                f"delta={np.mean(sel_lp) - zero_shot:+.2f}"
             )
 
     out_path = ROOT / args.out

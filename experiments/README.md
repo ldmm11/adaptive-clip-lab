@@ -694,19 +694,21 @@ python scripts/diagnostic_shots.py        # → experiments/results/diagnostic_s
 python scripts/plot_diagnostic_shots.py   # → reports/figures/diagnostic_shots.{png,pdf}
 ```
 
-| shots/类 | CIFAR-100 Δ | Flowers102 Δ | DTD Δ |
-|---:|---:|---:|---:|
-| 1 | −32.88 | −2.20 | −11.45 |
-| 2 | −20.47 | +11.82 | +1.04（4/5 seed 为正） |
-| 4 | −10.82 | +19.09 | +10.54 |
-| 8 | −4.45 | +21.73 | +14.94 |
-| 16 | −0.57 | +23.23 | +17.68（与 Table 5 完全一致） |
+| shots/类 | CIFAR-100 NCM Δ | CIFAR-100 LP Δ | Flowers102 NCM Δ | Flowers102 LP Δ | DTD NCM Δ | DTD LP Δ |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | −32.88 | −29.93 | −2.20 | −1.41 | −11.45 | −9.42 |
+| 2 | −20.47 | −20.89 | +11.82 | +8.11 | +1.04（4/5 seed 正） | +0.26（3/5 seed 正） |
+| 4 | −10.82 | −13.09 | +19.09 | +13.81 | +10.54 | +7.82 |
+| 8 | −4.45 | −6.34 | +21.73 | +18.22 | +14.94 | +14.06 |
+| 16 | −0.57 | −0.60 | +23.23 | +21.93 | +17.68 | +18.10 |
+
+（LP = 同一划分上的逻辑回归线性头，C=1.0；其 16-shot 划分用 `few_shot_split_indices` 的 16 张，与 `linear_probe.csv` 的 `few_shot_indices` 抽样不同，所以数值与主表 74.77/92.26/69.50 略有差异，属正常。）
 
 结论：
-1. **1 张/类不够**：三个数据集 Δ 全为负，无法区分两类情形（Flowers 1-shot 68.20 < 70.40，DTD 1-shot 39.40 < 50.85）。
-2. **4 张/类开始符号稳定**：5/5 seed 同号且幅度明确（DTD +8.19 ~ +12.02，Flowers +18.10 ~ +19.94，CIFAR −11.84 ~ −10.01）；2 张/类时 DTD 处于临界（+1.04，1 个 seed 为负）。
-3. 实用结论：诊断的成本可以从 16 张/类降到约 4 张/类（四分之一预算），仍是 training-free；16-shot 行复现 Table 5。
-4. 已写入 `P1_draft.md` §4.7 第 6 点、Figure 4（原逐类解剖图顺延为 Figure 5）与 §5.1 末句；`check_paper_numbers.py` 已纳入 15 个 Δ 与 4-shot 的 seed 区间（145 项）。
+1. **1 张/类不够**：三个数据集 Δ 均值全为负（CIFAR、DTD 5/5 seed 为负，Flowers 4/5 seed 为负），NCM 与线性探针一致，无法区分两类情形（Flowers 1-shot 68.20 < 70.40，DTD 1-shot 39.40 < 50.85）。
+2. **4 张/类开始符号稳定**：NCM 与 LP 都是 5/5 seed 同号；NCM 4-shot 区间 DTD +8.19 ~ +12.02、Flowers +18.10 ~ +19.94、CIFAR −11.84 ~ −10.01；LP 4-shot 区间 DTD +5.21 ~ +9.47、Flowers +13.25 ~ +14.15、CIFAR −14.08 ~ −11.69。2 张/类时 DTD 处于临界（NCM +1.04，LP +0.26）。
+3. 实用结论：诊断的成本可以从 16 张/类降到约 4 张/类（四分之一预算），仍是 training-free；16-shot NCM 行复现 Table 5；符号在两种 16-shot 分类器（NCM / 逻辑回归）的每一个 shots × 数据集格子上都一致。
+4. 已写入 `P1_draft.md` §4.7 第 6 点、Figure 4（两面板：NCM 左、LP 右；原逐类解剖图顺延为 Figure 5）与 §5.1 末句；`check_paper_numbers.py` 已纳入 15 个 NCM Δ、15 个 LP Δ 与 4-shot 的 seed 区间（166 项）。
 
 #### 配对检验的 Holm 校正（2026-12-22）
 

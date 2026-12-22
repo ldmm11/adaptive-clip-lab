@@ -159,9 +159,12 @@ def build_expectations():
         sub = dsh[dsh.dataset == dataset]
         for k in (1, 2, 4, 8, 16):
             exp.append((f"{k}-shot NCM − zero-shot {label}", float(sub.loc[sub.shots == k, "delta"].mean()), (2,)))
+            exp.append((f"{k}-shot LP − zero-shot {label}", float(sub.loc[sub.shots == k, "lp_delta"].mean()), (2,)))
         at4 = sub.loc[sub.shots == 4]
         exp.append((f"4-shot Δ 最低 seed {label}", float(at4.delta.min()), (2,)))
         exp.append((f"4-shot Δ 最高 seed {label}", float(at4.delta.max()), (2,)))
+        exp.append((f"4-shot LP Δ 最低 seed {label}", float(at4.lp_delta.min()), (2,)))
+        exp.append((f"4-shot LP Δ 最高 seed {label}", float(at4.lp_delta.max()), (2,)))
 
     return exp
 
