@@ -400,11 +400,13 @@ Two patterns are worth naming. First, the sign of the gaps we rely on holds on e
 
 ## 待办（写作层面）
 
-- Fig. 1–4 均已有正式图注并内嵌图片引用（`figures/fig1_method.png`、`data_efficiency.png`、`pareto_cross_dataset.png`、`error_anatomy.png`），图注只描述图上真实画出的元素（Fig. 3 三个 panel 的纵轴范围各自独立，zero-shot 是水平参考线而非 0 参数点）。
-- Fig. 2 已在 2026-12-22 用 val 协议重跑（`shots_val.csv`），§4.6 已同步，旧 5 轮数字不再引用；Fig. 3 已改为三面板（CIFAR / Flowers / DTD，`plot_pareto_cross_dataset.py`）。
+- Fig. 1–5 均已有正式图注并内嵌图片引用（`figures/fig1_method.png`、`data_efficiency.png`、`pareto_cross_dataset.png`、`diagnostic_shots.png`、`error_anatomy.png`），图注只描述图上真实画出的元素（Fig. 3 三个 panel 的纵轴范围各自独立，zero-shot 是水平参考线而非 0 参数点）。
+- Fig. 2 已在 2026-12-22 用 val 协议重跑（`shots_val.csv`），§4.6 已同步，旧 5 轮数字不再引用；Fig. 3 已改为三面板（CIFAR / Flowers / DTD，`plot_pareto_cross_dataset.py`）；Fig. 4 为诊断量随 shots 变化（`diagnostic_shots.csv`），原逐类解剖图顺延为 Fig. 5。
 - §3.4 的“baselines 的预算也用 val 选”已在 §4.1 给出对应数字（CoOp 20/40ep、Adapter 20/50ep）；数字来自 5 seeds 的选定预算，备选预算只有 3 seeds。
 - 若补 text-tower LoRA 消融，§3.2 的“不适配文本塔”需要改成“默认不适配，附录给出对照”。
 - 附录 A（逐 seed 表）已加：`scripts/per_seed_table.py` 从 CSV 直接生成 Table A1–A3，§3.4 已引用；正文里对附录的两条断言（Flowers 5/5 seed 方向一致、DTD seed 波动 2.12/2.98）已按表逐项核对。
 - 参考文献：`reports/refs.bib` 已建（13 条，与正文 (Author, Year) 一一对应），卷期页码已核对（CLIP-Adapter 是 IJCV 132(2):581–595，不是 arXiv 页码）；正文 `## References` 仍是人读版本，投稿时改用 `\cite{}`。
 - 第三个数据集 DTD 已并入（2026-12-22）：§4.2 Table 1 加 DTD 列、§4.5 加 Table 4c、§4.7 Table 5 加 DTD 行与提示词敏感性、§4.7.1 逐类解剖加 DTD 面板（ρ=−0.014, p=0.93；高歧义 6 类 Δ=+22.58 vs 其余 +16.96）、§5.1–§5.3 已改写。
-- 下一步（若继续补实验）：10 seeds 以支持非参数检验；text-tower LoRA 消融；Stanford Cars 或 domain-shift 数据集。
+- 诊断量 shots 敏感性（2026-12-22）：§4.7 第 6 点 + Fig. 4 + §5.1 末句，数字来自 `diagnostic_shots.csv`，checker 已覆盖。
+- 审稿式挑刺与 rebuttal 素材见 `reports/review_simulation.md`；多重比较的 Holm 敏感性检查见 `experiments/results/paired_tests_holm.md`（不写进正文数字）。
+- 下一步（若继续补实验）：10 seeds 以支持非参数检验；text-tower LoRA 消融（另一会话进行中）；Stanford Cars 或 domain-shift 数据集；Flowers 文本头 η=1e-2 一条（审稿人可能问）。
