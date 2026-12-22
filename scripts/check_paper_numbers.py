@@ -249,13 +249,33 @@ def check(draft_path):
             missing.append((label, expect))
         print(f"[{status:7s}] {label:32s} {expect}")
 
+    # 附录 A 逐 seed 表：用 per_seed_table 生成每一行，要求在草稿中逐字出现
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from per_seed_table import DATASETS as SEED_TABLES, build_table
+
+    appendix_rows = 0
+    appendix_missing = []
+    for spec in SEED_TABLES:
+        for line in build_table(*spec).splitlines():
+            if not line.startswith("| ") or line.startswith("| Method"):
+                continue
+            if set(line) <= set("|-: "):
+                continue
+            appendix_rows += 1
+            if line not in draft:
+                appendix_missing.append(line)
+    print(f"附录 A 逐 seed 表：{appendix_rows - len(appendix_missing)}/{appendix_rows} 行与 CSV 生成结果逐字一致")
+
     print()
-    if missing:
-        print(f"{len(missing)} 项与 CSV 不一致或在草稿中找不到：")
-        for label, expect in missing:
-            print(f"  - {label}: CSV = {expect}")
+    if missing or appendix_missing:
+        if missing:
+            print(f"{len(missing)} 项与 CSV 不一致或在草稿中找不到：")
+            for label, expect in missing:
+                print(f"  - {label}: CSV = {expect}")
+        for line in appendix_missing:
+            print(f"  - 附录行不一致: {line[:80]}")
         return 1
-    print(f"全部 {len(rows)} 项数字与 CSV 一致。")
+    print(f"全部 {len(rows)} 项数字与 CSV 一致，附录 A 表格逐行一致。")
     return 0
 
 
