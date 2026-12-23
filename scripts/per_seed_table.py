@@ -18,6 +18,7 @@ RESULTS = Path("experiments/results")
 PCT = 100.0
 
 # (显示名, CSV, method tag)；tag 为 None 表示该行来自其他文件（zero-shot / 线性头）
+# 方法项可带第三个元素指定另一个 CSV（文本塔消融存在 validation_text_lora.csv）
 DATASETS = [
     (
         "CIFAR-100",
@@ -29,6 +30,8 @@ DATASETS = [
             ("LoRA + text head (frozen)", "lora_cifar_textF_val"),
             ("LoRA + text head ($\\eta=10^{-4}$)", "lora_head_textft1e4_val"),
             ("LoRA + linear head (random)", "lora_head_random_val"),
+            ("LoRA, text tower only", "lora_cifar_texttower_val", "validation_text_lora.csv"),
+            ("LoRA, image + text tower", "lora_cifar_dual_text_val", "validation_text_lora.csv"),
         ],
     ),
     (
@@ -41,6 +44,8 @@ DATASETS = [
             ("LoRA + text head (frozen)", "lora_flowers_textF_val"),
             ("LoRA + text head ($\\eta=10^{-4}$)", "lora_flowers_textft1e4_val"),
             ("LoRA + linear head (random)", "lora_flowers_random_val"),
+            ("LoRA, text tower only", "lora_flowers_texttower_val", "validation_text_lora.csv"),
+            ("LoRA, image + text tower", "lora_flowers_dual_text_val", "validation_text_lora.csv"),
         ],
     ),
     (
@@ -53,6 +58,8 @@ DATASETS = [
             ("LoRA + text head (frozen)", "lora_dtd_textF_val"),
             ("LoRA + text head ($\\eta=10^{-4}$)", "lora_dtd_textft1e4_val"),
             ("LoRA + linear head (random)", "lora_dtd_random_val"),
+            ("LoRA, text tower only", "lora_dtd_texttower_val", "validation_text_lora.csv"),
+            ("LoRA, image + text tower", "lora_dtd_dual_text_val", "validation_text_lora.csv"),
         ],
     ),
 ]
@@ -89,8 +96,14 @@ def build_table(display, dataset_key, csv_name, methods):
         row("Zero-shot", [""] * 5 + [f"{zero_top1 * PCT:.2f}"]),
         row("Linear probe (16-shot)", per_seed(probe_rows.top1)),
     ]
-    for label, tag in methods:
-        rows = val[val.method == tag].sort_values("seed")
+    cached = {csv_name: val}
+    for method in methods:
+        label, tag = method[0], method[1]
+        csv_for = method[2] if len(method) > 2 else csv_name
+        if csv_for not in cached:
+            cached[csv_for] = pd.read_csv(RESULTS / csv_for)
+        rows = cached[csv_for]
+        rows = rows[rows.method == tag].sort_values("seed")
         if len(rows) != 5:
             raise SystemExit(f"{display} / {tag}: 期望 5 个 seed，实际 {len(rows)}")
         lines.append(row(label, per_seed(rows.test_top1_at_best)))

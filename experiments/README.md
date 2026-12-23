@@ -759,6 +759,25 @@ python scripts/run_text_lora_val.py   # 2 配置 × 3 数据集 × 5 seeds = 30 
 5. 口径说明：文本塔用与视觉塔相同的未调参设置（r=8、α=16、lr 1e-4），所以文本侧数字是参考点，不是调参后的上限；论文中如实写明。
 6. 运行记录：2026-12-22 22:08 因关机中断于第 20/30 个 run，12-23 用同一命令续跑剩余 11 个；`validation_text_lora.csv` 共 30 行、无重复 (tag, seed)。
 
+同日补齐的三项配套：
+
+7. **附录 A 逐 seed 表**：`per_seed_table.py` 的方法项支持第三个元素指定别的 CSV，Tables A1–A3 各加两行（`LoRA, text tower only` / `LoRA, image + text tower`，取自 `validation_text_lora.csv`）；checker 的附录核对由 21 行变为 27 行。
+8. **配对检验**：
+
+```powershell
+python scripts/paired_tests.py --validation experiments/results/validation_cifar.csv experiments/results/validation_flowers.csv experiments/results/validation_dtd.csv experiments/results/validation_text_lora.csv --methods lora_cifar_textF_val,lora_cifar_texttower_val,lora_cifar_dual_text_val,lora_flowers_textF_val,lora_flowers_texttower_val,lora_flowers_dual_text_val,lora_dtd_textF_val,lora_dtd_texttower_val,lora_dtd_dual_text_val --out experiments/results/paired_tests_text_tower.md
+```
+
+文本塔 vs 视觉塔：CIFAR −3.26（p<0.0001）、Flowers +3.61（p<0.0001）、DTD +2.18（p=0.0092），三种情况 bootstrap CI 均不含 0；双塔 vs 更好的单塔：CIFAR +0.40（p=0.0043）显著，Flowers +0.06（p=0.64）、DTD +0.67（p=0.0604，Wilcoxon 0.125）不显著。已据此在 §4.3 补 p 值。
+
+9. **逐轮曲线图**：`plot_curves.py` 新增 `--color-per-panel`（每个面板重置颜色顺序，同一条件跨面板同色）与 `--legend-labels`（按键子串改图例），默认行为不变：
+
+```powershell
+python scripts/plot_curves.py experiments/results/curve_cifar_val.csv experiments/results/curve_flowers_val.csv experiments/results/curve_dtd_val.csv experiments/results/curve_text_lora_val.csv --validation experiments/results/validation_cifar.csv experiments/results/validation_flowers.csv experiments/results/validation_dtd.csv experiments/results/validation_text_lora.csv --name text_tower_curves --tags lora_cifar_textF_val,lora_cifar_texttower_val,lora_cifar_dual_text_val,lora_flowers_textF_val,lora_flowers_texttower_val,lora_flowers_dual_text_val,lora_dtd_textF_val,lora_dtd_texttower_val,lora_dtd_dual_text_val --no-annotate --color-per-panel --legend-labels "dual_text=both towers,textF=image only,texttower=text only"
+```
+
+产出 `reports/figures/text_tower_curves.{png,pdf}`，作为 Figure B2 写入附录 B（标题改为「Validation curves」）；三个面板在 epoch 10 时 val 仍在上升，对应 best_epoch 全为 10。
+
 ---
 
 ## 5. 关键结论（当前可写进论文的版本）

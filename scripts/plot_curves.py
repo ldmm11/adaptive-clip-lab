@@ -22,7 +22,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-COLORS = cycle(["#2ca02c", "#d62728", "#1f77b4", "#ff7f0e", "#9467bd", "#8c564b"])
+COLOR_LIST = ["#2ca02c", "#d62728", "#1f77b4", "#ff7f0e", "#9467bd", "#8c564b"]
+COLORS = cycle(COLOR_LIST)
 ZERO_SHOT = {"cifar100": 75.75, "flowers102": 70.40, "dtd": 50.85}
 TITLES = {
     "cifar100": "CIFAR-100 (coarse, 100 classes)",
@@ -54,15 +55,22 @@ def load_validation(paths):
     return df
 
 
-def plot_panel(ax, curves, val, dataset, annotate=True):
+def plot_panel(ax, curves, val, dataset, annotate=True, color_per_panel=False, legend_map=None):
     ax.set_title(TITLES.get(dataset, dataset))
+    colors = cycle(COLOR_LIST) if color_per_panel else COLORS
     for tag in sorted(curves["tag"].unique()):
         sub = curves[curves["tag"] == tag]
-        color = next(COLORS)
+        color = next(colors)
+        label = tag
+        if legend_map:
+            for key, text in legend_map.items():
+                if key in tag:
+                    label = text
+                    break
 
         val_curve = sub.groupby("epoch")["val_top1"]
         mean, std = val_curve.mean(), val_curve.std()
-        ax.plot(mean.index, mean.values, color=color, linewidth=2, label=f"{tag} val")
+        ax.plot(mean.index, mean.values, color=color, linewidth=2, label=label if legend_map else f"{tag} val")
         if std.notna().any():
             ax.fill_between(
                 mean.index, mean - std, mean + std, color=color, alpha=0.15
@@ -132,7 +140,24 @@ def main():
         default="",
         help="只画这些 tag（逗号分隔）；为空则画全部。图太挤时用它挑代表配置",
     )
+    parser.add_argument(
+        "--color-per-panel",
+        action="store_true",
+        help="每个面板重置颜色顺序，让同一条件（如 dual_text）在各面板同色",
+    )
+    parser.add_argument(
+        "--legend-labels",
+        default="",
+        help="图例改名，形如 'dual_text=both towers,textF=image only'；键按子串匹配 tag",
+    )
     args = parser.parse_args()
+
+    legend_map = {}
+    if args.legend_labels:
+        for pair in args.legend_labels.split(","):
+            if "=" in pair:
+                key, text = pair.split("=", 1)
+                legend_map[key.strip()] = text.strip()
 
     curve_paths = [Path(p) for p in args.curves if Path(p).exists()]
     if not curve_paths:
@@ -152,7 +177,15 @@ def main():
     axes = np.atleast_1d(axes)
     for ax, dataset in zip(axes, datasets):
         panel_val = val[val["dataset"] == dataset] if not val.empty else val
-        plot_panel(ax, curves[curves["dataset"] == dataset], panel_val, dataset, annotate=not args.no_annotate)
+        plot_panel(
+            ax,
+            curves[curves["dataset"] == dataset],
+            panel_val,
+            dataset,
+            annotate=not args.no_annotate,
+            color_per_panel=args.color_per_panel,
+            legend_map=legend_map,
+        )
 
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
