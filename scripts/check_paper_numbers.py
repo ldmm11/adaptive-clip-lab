@@ -173,6 +173,12 @@ def build_expectations():
         exp.append((f"4-shot LP Δ 最低 seed {label}", float(at4.lp_delta.min()), (2,)))
         exp.append((f"4-shot LP Δ 最高 seed {label}", float(at4.lp_delta.max()), (2,)))
 
+    # 文本塔 LoRA 消融（validation_text_lora.csv）：只调文本塔 / 双塔
+    tl = load("validation_text_lora.csv")
+    for short, label in [("cifar", "CIFAR"), ("flowers", "Flowers"), ("dtd", "DTD")]:
+        exp.append((f"只调文本塔 {label} Top-1", mean_pct(tl, f"lora_{short}_texttower_val"), (2,)))
+        exp.append((f"双塔 {label} Top-1", mean_pct(tl, f"lora_{short}_dual_text_val"), (2,)))
+
     return exp
 
 
@@ -215,6 +221,12 @@ def build_deltas(values):
         ("generic 集成增益 CIFAR", v["generic 集成 zero-shot CIFAR"] - v["zero-shot CIFAR Top-1"], (2,)),
         ("generic 集成增益 Flowers", v["generic 集成 zero-shot Flowers"] - v["zero-shot Flowers Top-1"], (2,)),
         ("generic 集成增益 DTD", v["generic 集成 zero-shot DTD"] - v["zero-shot DTD Top-1"], (2,)),
+        ("只调文本塔 − 图像塔（CIFAR）", v["只调文本塔 CIFAR Top-1"] - v["LoRA 文本头冻结 CIFAR Top-1"], (2,)),
+        ("只调文本塔 − 图像塔（Flowers）", v["只调文本塔 Flowers Top-1"] - v["LoRA 文本头冻结 Flowers Top-1"], (2,)),
+        ("只调文本塔 − 图像塔（DTD）", v["只调文本塔 DTD Top-1"] - v["LoRA 文本头冻结 DTD Top-1"], (2,)),
+        ("双塔 − 更好单塔（CIFAR）", v["双塔 CIFAR Top-1"] - max(v["LoRA 文本头冻结 CIFAR Top-1"], v["只调文本塔 CIFAR Top-1"]), (2,)),
+        ("双塔 − 更好单塔（Flowers）", v["双塔 Flowers Top-1"] - max(v["LoRA 文本头冻结 Flowers Top-1"], v["只调文本塔 Flowers Top-1"]), (2,)),
+        ("双塔 − 更好单塔（DTD）", v["双塔 DTD Top-1"] - max(v["LoRA 文本头冻结 DTD Top-1"], v["只调文本塔 DTD Top-1"]), (2,)),
     ]
 
 

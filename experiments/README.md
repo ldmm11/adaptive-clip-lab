@@ -732,6 +732,33 @@ python scripts/plot_curves.py experiments/results/curve_dtd_val.csv --validation
 - 四个 LoRA 头 val 均值：epoch 3 起随机头每个 epoch 都是最高（随机 72.0 vs 1e-2 70.5 vs 1e-4 68.6 vs 冻结 65.8），冻结文本头每个 epoch 最低；四个头 val 都选第 10 轮。
 - 写入 `P1_draft.md` Appendix B 与 Figure B1；主图 `epoch_curves.png` 用原 tag 子集重出（默认值的写法未变）。
 
+#### 文本塔 LoRA 消融（2026-12-23）
+
+问题：前面所有结论都建立「只调视觉塔」上，审稿人会问为什么不动文本塔。本组把 LoRA 换到文本塔，其余协议与主表完全一致（16 shot、val 选轮、10 epochs、5 seeds、同一划分），分类器保持「冻结的文本原型、每步由（已适配的）文本编码器重算」，因此与主表「视觉塔 LoRA + 文本头冻结」构成干净对照。
+
+```powershell
+python scripts/run_text_lora_val.py   # 2 配置 × 3 数据集 × 5 seeds = 30 run，按 (tag, seed) 续跑
+```
+
+- `texttower`：`--text-lora --no-visual-lora`，只调文本塔（589,824 参数，视觉塔冻结）；
+- `dual_text`：`--text-lora`，视觉 + 文本塔（1,474,560 参数）。
+
+输出：`experiments/results/validation_text_lora.csv`（选轮明细）、`lora_text_lora_val.csv`、`curve_text_lora_val.csv`。
+
+| 适配位置 | 可训练参数 | CIFAR-100 | Flowers102 | DTD |
+|---|---:|---:|---:|---:|
+| 视觉塔（主表口径） | 884,736 | **81.30 ± 0.13** | 91.42 ± 0.33 | 71.06 ± 0.86 |
+| 只调文本塔 | 589,824 | 78.04 ± 0.34 | 95.03 ± 0.22 | 73.24 ± 0.87 |
+| 双塔 | 1,474,560 | 81.70 ± 0.24 | **95.09 ± 0.33** | **73.91 ± 0.61** |
+
+结论：
+1. **CIFAR-100 上只调文本塔明显更差**：78.04 比视觉塔的 81.30 低 3.26。粗粒度类名原型已接近 1,600 张图能提供的水平，往文本侧加容量没有收益。
+2. **Flowers102 与 DTD 方向反转**：只调文本塔 95.03 / 73.24，比只调视觉塔高 3.61 / 2.18。
+3. **两塔近似替代而非叠加**：双塔相对「更好的单塔」只多 0.40（CIFAR）、0.06（Flowers）、0.67（DTD）。
+4. 已写入 `P1_draft.md` §4.3 的 Table 2b；`check_paper_numbers.py` 新增 6 个均值 + 6 个差值（现共 188 项）。
+5. 口径说明：文本塔用与视觉塔相同的未调参设置（r=8、α=16、lr 1e-4），所以文本侧数字是参考点，不是调参后的上限；论文中如实写明。
+6. 运行记录：2026-12-22 22:08 因关机中断于第 20/30 个 run，12-23 用同一命令续跑剩余 11 个；`validation_text_lora.csv` 共 30 行、无重复 (tag, seed)。
+
 ---
 
 ## 5. 关键结论（当前可写进论文的版本）

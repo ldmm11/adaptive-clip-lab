@@ -193,6 +193,16 @@ Table 2: insertion positions (CIFAR-100, 5 seeds, val selected).
 
 The MLP projections carry most of the gain: adapting only `c_fc`/`c_proj` recovers 81.10 of 81.30 at 83% of the parameters, while adapting only the attention output projection gives 79.77. The two sets are complementary but not additive in equal parts — the extra 147k parameters of `out_proj` buy 0.21 points, which is statistically detectable but small. For a tight budget, MLP-only is a reasonable compromise.
 
+Table 2b: which tower is adapted (16 shots, 5 seeds, val selected). The classifier is the frozen text prototype in all three rows, recomputed from the text encoder at every step, so no head is trained and the only difference is the tower that receives the low-rank update.
+
+| Adapted tower | Trainable params | CIFAR-100 | Flowers102 | DTD |
+|---|---:|---:|---:|---:|
+| image only | 884,736 | **81.30 ± 0.13** | 91.42 ± 0.33 | 71.06 ± 0.86 |
+| text only | 589,824 | 78.04 ± 0.34 | 95.03 ± 0.22 | 73.24 ± 0.87 |
+| both | 1,474,560 | 81.70 ± 0.24 | **95.09 ± 0.33** | **73.91 ± 0.61** |
+
+Table 2b shifts the same question to the other side of the model. The answer is dataset-dependent and mirrors the main result. On CIFAR-100, adapting only the text tower loses 3.26 points to adapting only the image tower (78.04 against 81.30): on coarse classes the class-name prototypes are already close to what 1,600 images can support, and moving them does not add the information the budget is missing. On Flowers102 and DTD the ranking flips — text-only adaptation reaches 95.03 and 73.24, which is 3.61 and 2.18 points above the visual-only counterpart. Adapting both towers adds only 0.40, 0.06 and 0.67 points over the better single tower on CIFAR-100, Flowers102 and DTD respectively, so at this budget the two towers behave as close substitutes rather than as additive sources of gain. The practical reading is the one Table 1 already suggested from the other direction: on fine-grained and texture data the language side is worth adapting, on coarse data it is not. These runs use a single untuned setting for the text tower ($r=8$, $\alpha=16$, $\eta=10^{-4}$), so they are a reference point rather than the best that text-side adaptation can do.
+
 ### 4.4 Capacity: rank and scaling
 
 Table 3a: rank with $\alpha = 2r$ (CIFAR-100, 5 seeds).
