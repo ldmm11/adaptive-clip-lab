@@ -195,9 +195,9 @@ def build_head(args, model, device):
         f"a photo of a {name.replace('_', ' ')}."
         for name in classes
     ]
+    tokens = tokenizer(prompts).to(device)
     if getattr(args, "text_lora", False):
         # 文本塔可训练：原型每次前向重算，头本身不持有权重（等价于「文本头冻结」）
-        tokens = tokenizer(prompts).to(device)
         return DynamicTextHead(model, tokens, scale=args.head_scale).to(device)
 
     with torch.no_grad():

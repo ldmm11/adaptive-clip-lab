@@ -61,6 +61,24 @@ CONFIGS = [
             "4",
         ],
     ),
+    (
+        "lora_flowers_textft1e2_val",
+        "flowers102",
+        [
+            "--data-root",
+            "data/flowers102",
+            "--classes-json",
+            "data/flowers102/classes.json",
+            "--head-init",
+            "text",
+            "--head-lr",
+            "1e-2",
+            "--epochs",
+            "10",
+            "--val-shots",
+            "4",
+        ],
+    ),
 ]
 
 

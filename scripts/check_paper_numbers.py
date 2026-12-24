@@ -97,6 +97,7 @@ def build_expectations():
         ("随机头 CIFAR Top-5", mean_pct(head, "lora_head_random_val", "top5"), (2,)),
         ("文本头 1e-4 Flowers Top-1", mean_pct(head_f, "lora_flowers_textft1e4_val", "top1"), (2,)),
         ("文本头 1e-4 Flowers Top-5", mean_pct(head_f, "lora_flowers_textft1e4_val", "top5"), (2,)),
+        ("文本头 1e-2 Flowers Top-1", mean_pct(head_f, "lora_flowers_textft1e2_val", "top1"), (2,)),
     ]
 
     abl = load("ablation_val.csv")

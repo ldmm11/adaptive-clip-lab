@@ -118,7 +118,7 @@ def main():
     suffix = ""
     if args.mode == "alt":
         configs = ALT_CONFIGS
-        datasets = ["cifar100", "flowers102"]
+        datasets = ["cifar100", "flowers102", "dtd"]
         out, val_out, curve_out = ALT_OUT, ALT_VAL_OUT, ALT_CURVE_OUT
     elif args.mode == "eqb":
         configs = EQB_CONFIGS
