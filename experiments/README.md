@@ -807,6 +807,13 @@ python scripts/run_text_lora_val.py --mode eqb   # 20 轮等预算：联合 vs �
 3. **机制线索**：交替组视觉阶段第 5 轮训练精度已 99.6–99.8%、第 6 轮 100%；随后的文本阶段（第 11–20 轮）val 仅 +0.02（CIFAR）/ +1.37（Flowers）。联合训练每一批都同时更新两塔，不会先锁定一个已饱和的视觉表示。
 4. 与 AdaptCLIP 的关系：论文正文按「方向相反」写（§4.3 Table 2c 与结论段），并说明异常检测设定训练数据规模大、缺少细粒度文本监督，两者不必冲突；口径仍保留为「开放问题」，不宣称普遍规律。
 5. 已写入 `P1_draft.md` §4.3：Table 2b 增第 4 行（alternating 5+5）、新增 Table 2c、新增一段正文；`check_paper_numbers.py` 新增 6 个均值（现共 194 项）。
+6. **附录 B 的 Figure B3**：`plot_curves.py` 新增 `--stage-switch N`（在该 epoch 画竖线标出交替阶段切换点），产出 `reports/figures/alternate_vs_joint_curves.{png,pdf}`：
+
+```powershell
+python scripts/plot_curves.py experiments/results/curve_text_eqb_val.csv --validation experiments/results/validation_text_eqb.csv --name alternate_vs_joint_curves --tags lora_cifar_joint20_eqb_val,lora_cifar_alternate20_eqb_val,lora_flowers_joint20_eqb_val,lora_flowers_alternate20_eqb_val --no-annotate --color-per-panel --legend-labels "joint20=joint (both towers),alternate20=alternating (10 + 10)" --stage-switch 10
+```
+
+Flowers102 面板上联合曲线在全部 20 个 epoch 都高于交替（最小差距 2.79），交替的文本阶段只把 val 从 90.74 抬到 92.11；CIFAR-100 两条曲线在约 1 个点内交错，末轮 val 相差 0.10（测试差 0.41），第 6 轮起都走平。
 
 ---
 

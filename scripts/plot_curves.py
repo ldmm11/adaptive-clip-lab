@@ -55,7 +55,8 @@ def load_validation(paths):
     return df
 
 
-def plot_panel(ax, curves, val, dataset, annotate=True, color_per_panel=False, legend_map=None):
+def plot_panel(ax, curves, val, dataset, annotate=True, color_per_panel=False, legend_map=None,
+               stage_switch=0.0):
     ax.set_title(TITLES.get(dataset, dataset))
     colors = cycle(COLOR_LIST) if color_per_panel else COLORS
     for tag in sorted(curves["tag"].unique()):
@@ -102,6 +103,13 @@ def plot_panel(ax, curves, val, dataset, annotate=True, color_per_panel=False, l
     if zero is not None:
         ax.axhline(zero, color="black", linestyle="--", linewidth=1.0, alpha=0.6)
         ax.text(1.0, zero + 0.15, f"zero-shot {zero:.2f}", fontsize=8)
+    if stage_switch:
+        # 交替训练在这里从视觉阶段切到文本阶段，标一条竖线便于读图
+        ax.axvline(stage_switch, color="grey", linestyle="-.", linewidth=1.0, alpha=0.8)
+        ax.text(
+            stage_switch + 0.3, 0.02, "stage switch", color="grey", fontsize=8,
+            rotation=90, va="bottom", transform=ax.get_xaxis_transform(),
+        )
     ax.set_xlabel("Epoch")
     ax.set_ylabel("Top-1 accuracy (%)")
     ax.grid(True, linestyle=":", alpha=0.5)
@@ -150,6 +158,12 @@ def main():
         default="",
         help="图例改名，形如 'dual_text=both towers,textF=image only'；键按子串匹配 tag",
     )
+    parser.add_argument(
+        "--stage-switch",
+        type=float,
+        default=0.0,
+        help="在该 epoch 处画一条竖线，标注交替训练的阶段切换点（默认不画）",
+    )
     args = parser.parse_args()
 
     legend_map = {}
@@ -185,6 +199,7 @@ def main():
             annotate=not args.no_annotate,
             color_per_panel=args.color_per_panel,
             legend_map=legend_map,
+            stage_switch=args.stage_switch,
         )
 
     out_dir = Path(args.out_dir)

@@ -443,6 +443,12 @@ Figure B2 repeats the same view for the adaptation site of Table 2b: in every pa
 
 **Figure B2: Validation curves for the three adaptation sites.** Horizontal axis: training epoch; vertical axis: validation top-1 accuracy, averaged over five seeds with standard deviations shaded; the dashed line is zero-shot (75.75 / 70.40 / 50.85). Green: image and text tower; red: image tower only (frozen prototypes, the protocol of Table 1); blue: text tower only, image tower frozen. Dots at epoch 10 are the test accuracies of Table 2b. Artifact: `plot_curves.py` on `curve_{cifar,flowers,dtd}_val.csv` and `curve_text_lora_val.csv` with `validation_*.csv`.
 
+Figure B3 shows the matched twenty-epoch budget of Table 2c. On Flowers102 the joint curve lies above the alternating one at every epoch, by at least 2.79 points, and stays above it across the switch: the text stage lifts mean validation accuracy from 90.74% to 92.11%, whereas the joint run ends at 94.90% validation and 95.29% test. On CIFAR-100 the two curves cross repeatedly inside a band of roughly one point and end 0.10 points apart in validation accuracy (0.41 in test); both are flat from about epoch 6 onwards. That flat portion is where the alternating arm's text stage operates: its visual stage has already reached 100% training accuracy, so the text side has little left to correct. Neither panel shows the late gain that alternation would need in order to overtake joint training.
+
+![Figure B3](figures/alternate_vs_joint_curves.png)
+
+**Figure B3: Joint versus alternating schedule at a matched 20-epoch budget.** Horizontal axis: training epoch; vertical axis: validation top-1 accuracy, averaged over five seeds with standard deviations shaded; the dashed line is zero-shot (75.75 / 70.40). The dash-dot vertical line at epoch 10 marks where the alternating arm switches from the visual to the text tower, so both arms give each tower the same number of epochs. Green: alternating (ten visual epochs, then ten text epochs); red: joint (both towers updated on every batch). Dots at epoch 20 are the test accuracies of Table 2c. Artifact: `plot_curves.py` on `curve_text_eqb_val.csv` and `validation_text_eqb.csv` with `--stage-switch 10`.
+
 ---
 
 ## 待办（写作层面）
