@@ -182,7 +182,7 @@ def build_expectations():
 
     # 交替训练（validation_text_alt.csv）：同 10 轮预算，前 5 轮只训视觉塔、后 5 轮只训文本塔
     alt = load("validation_text_alt.csv")
-    for short, label in [("cifar", "CIFAR"), ("flowers", "Flowers")]:
+    for short, label in [("cifar", "CIFAR"), ("flowers", "Flowers"), ("dtd", "DTD")]:
         exp.append((f"交替训练 {label} Top-1", mean_pct(alt, f"lora_{short}_alternate_val"), (2,)))
 
     # 等预算对照（validation_text_eqb.csv）：20 轮总预算，联合 20 轮 vs 交替 10+10
