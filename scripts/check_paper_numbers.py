@@ -179,6 +179,17 @@ def build_expectations():
         exp.append((f"只调文本塔 {label} Top-1", mean_pct(tl, f"lora_{short}_texttower_val"), (2,)))
         exp.append((f"双塔 {label} Top-1", mean_pct(tl, f"lora_{short}_dual_text_val"), (2,)))
 
+    # 交替训练（validation_text_alt.csv）：同 10 轮预算，前 5 轮只训视觉塔、后 5 轮只训文本塔
+    alt = load("validation_text_alt.csv")
+    for short, label in [("cifar", "CIFAR"), ("flowers", "Flowers")]:
+        exp.append((f"交替训练 {label} Top-1", mean_pct(alt, f"lora_{short}_alternate_val"), (2,)))
+
+    # 等预算对照（validation_text_eqb.csv）：20 轮总预算，联合 20 轮 vs 交替 10+10
+    eqb = load("validation_text_eqb.csv")
+    for short, label in [("cifar", "CIFAR"), ("flowers", "Flowers")]:
+        exp.append((f"20 轮联合 {label} Top-1", mean_pct(eqb, f"lora_{short}_joint20_eqb_val"), (2,)))
+        exp.append((f"20 轮交替 {label} Top-1", mean_pct(eqb, f"lora_{short}_alternate20_eqb_val"), (2,)))
+
     return exp
 
 

@@ -1,0 +1,11 @@
+time,model,dataset,method,shots,val_shots,seed,n_train,n_val,epochs,select_metric,best_epoch,val_top1,val_top5,test_top1_at_best,test_top5_at_best,final_test_top1,final_test_top5,train_time_s
+2026-12-23T16:48:27,ViT-B-32,cifar100,lora_cifar_alternate_val,16,16,0,1600,1600,10,val_top1,10,0.8387,0.9706,0.8168,0.9691,0.8168,0.9691,173.3
+2026-12-23T16:52:06,ViT-B-32,cifar100,lora_cifar_alternate_val,16,16,1,1600,1600,10,val_top1,10,0.7994,0.9569,0.8150,0.9645,0.8150,0.9645,151.9
+2026-12-23T16:55:51,ViT-B-32,cifar100,lora_cifar_alternate_val,16,16,2,1600,1600,10,val_top1,10,0.8206,0.9700,0.8125,0.9671,0.8125,0.9671,154.1
+2026-12-23T16:59:39,ViT-B-32,cifar100,lora_cifar_alternate_val,16,16,3,1600,1600,10,val_top1,10,0.8231,0.9700,0.8157,0.9674,0.8157,0.9674,156.5
+2026-12-23T17:03:30,ViT-B-32,cifar100,lora_cifar_alternate_val,16,16,4,1600,1600,10,val_top1,10,0.8100,0.9644,0.8105,0.9643,0.8105,0.9643,161.2
+2026-12-23T17:08:40,ViT-B-32,flowers102,lora_flowers_alternate_val,16,4,0,1632,408,10,val_top1,10,0.9289,0.9853,0.9317,0.9888,0.9317,0.9888,229.5
+2026-12-23T17:13:30,ViT-B-32,flowers102,lora_flowers_alternate_val,16,4,1,1632,408,10,val_top1,10,0.9216,0.9804,0.9284,0.9894,0.9284,0.9894,217.9
+2026-12-23T17:18:16,ViT-B-32,flowers102,lora_flowers_alternate_val,16,4,2,1632,408,10,val_top1,10,0.9069,0.9853,0.9252,0.9875,0.9252,0.9875,213.8
+2026-12-23T17:23:02,ViT-B-32,flowers102,lora_flowers_alternate_val,16,4,3,1632,408,10,val_top1,10,0.9044,0.9853,0.9263,0.9885,0.9263,0.9885,212.9
+2026-12-23T17:27:47,ViT-B-32,flowers102,lora_flowers_alternate_val,16,4,4,1632,408,10,val_top1,10,0.9191,0.9902,0.9260,0.9886,0.9260,0.9886,213.9

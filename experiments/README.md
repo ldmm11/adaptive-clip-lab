@@ -778,6 +778,36 @@ python scripts/plot_curves.py experiments/results/curve_cifar_val.csv experiment
 
 产出 `reports/figures/text_tower_curves.{png,pdf}`，作为 Figure B2 写入附录 B（标题改为「Validation curves」）；三个面板在 epoch 10 时 val 仍在上升，对应 best_epoch 全为 10。
 
+#### 交替训练 vs 联合训练（2026-12-24）
+
+问题来源：AdaptCLIP（AAAI 2026）的消融声称「文本适配器与视觉适配器应交替学习，优于联合学习」。我们此前只做过联合训练，需要补一组交替对照才能回应这个主张。
+
+```powershell
+python scripts/run_text_lora_val.py --mode alt   # 交替 5+5，10 run（CIFAR+Flowers × 5 seeds）
+python scripts/run_text_lora_val.py --mode eqb   # 20 轮等预算：联合 vs 交替 10+10，20 run
+```
+
+协议：`run_lora.py --alternate-epochs N`（前 N 轮只训视觉塔 LoRA、其余轮只训文本塔 LoRA，切换时 `optimizer.zero_grad(set_to_none=True)`；`snapshot` 保存两塔全部 LoRA，避免半程权重丢失）。分类器始终是冻结文本原型、每步由（已适配的）文本编码器重算，因此与 Table 2b 前三行同一口径。除轮数与切换点外，其余（16 shot、lr 1e-4、val 选轮、5 seeds、同一划分）与主表一致。
+
+输出：`validation_text_alt.csv` / `lora_text_alt_val.csv` / `curve_text_alt_val.csv`（5+5）；`validation_text_eqb.csv` / `lora_text_eqb_val.csv` / `curve_text_eqb_val.csv`（20 轮）。
+
+| 调度（总预算 10 轮） | CIFAR-100 | Flowers102 |
+|---|---:|---:|
+| 联合（两塔每轮同训） | **81.70 ± 0.24** | **95.09 ± 0.33** |
+| 交替 5 视觉 + 5 文本 | 81.41 ± 0.26 | 92.75 ± 0.26 |
+
+| 调度（总预算 20 轮） | CIFAR-100 | Flowers102 |
+|---|---:|---:|
+| 联合 | **81.79 ± 0.14** | **95.29 ± 0.29** |
+| 交替 10 视觉 + 10 文本 | 81.38 ± 0.17 | 92.89 ± 0.28 |
+
+结论：
+1. **交替在两种预算下都没有赢**：10 轮时差 −0.29（CIFAR，p=0.011）/ −2.34（Flowers，p=0.0002）；20 轮等预算时差 −0.41（p=0.0008）/ −2.41（p=0.0001），且每个 seed 同号。
+2. **Flowers 的 5+5 差距确实含预算混杂**：文本塔单独训练时 best_epoch 为 10/10/9/10/7，5 轮不够；因此补 20 轮对照把每个塔的预算补到 10 轮，结果方向不变，说明差距不是预算不足造成的。
+3. **机制线索**：交替组视觉阶段第 5 轮训练精度已 99.6–99.8%、第 6 轮 100%；随后的文本阶段（第 11–20 轮）val 仅 +0.02（CIFAR）/ +1.37（Flowers）。联合训练每一批都同时更新两塔，不会先锁定一个已饱和的视觉表示。
+4. 与 AdaptCLIP 的关系：论文正文按「方向相反」写（§4.3 Table 2c 与结论段），并说明异常检测设定训练数据规模大、缺少细粒度文本监督，两者不必冲突；口径仍保留为「开放问题」，不宣称普遍规律。
+5. 已写入 `P1_draft.md` §4.3：Table 2b 增第 4 行（alternating 5+5）、新增 Table 2c、新增一段正文；`check_paper_numbers.py` 新增 6 个均值（现共 194 项）。
+
 ---
 
 ## 5. 关键结论（当前可写进论文的版本）

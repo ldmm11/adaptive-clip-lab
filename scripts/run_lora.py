@@ -239,12 +239,16 @@ def evaluate(model, head, loader, device, limit=0):
     return top1, top5, latency_ms, len(labels)
 
 
-def snapshot(model, head):
-    """只保存可训练参数（LoRA + 头）；CLIP 主干是冻结的，不需要复制。"""
+def snapshot(model, head, names=None):
+    """只保存可训练参数（LoRA + 头）；CLIP 主干是冻结的，不需要复制。
+
+    `names` 用于交替训练：某个阶段被临时冻住的 LoRA 参数也要一起存，
+    否则 restore 会把那一半权重留成最后一轮的状态。
+    """
     lora = {
         name: p.detach().clone()
         for name, p in model.named_parameters()
-        if p.requires_grad
+        if p.requires_grad or (names is not None and name in names)
     }
     head_state = {k: v.detach().clone() for k, v in head.state_dict().items()}
     return lora, head_state
@@ -333,6 +337,11 @@ def train_one_seed(args, seed, train_ds, test_ds, device):
     use_amp = device == "cuda"
     scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
 
+    # 交替训练：记下全部 LoRA 参数名（快照要用），之后每轮按阶段开关 requires_grad
+    lora_names = {n for n, p in model.named_parameters() if p.requires_grad}
+    alt = args.alternate_epochs
+    active_text = None  # None = 不分阶段
+
     print(
         f"\nseed={seed} n_train={len(indices)} "
         f"n_val={0 if val_indices is None else len(val_indices)} "
@@ -340,6 +349,8 @@ def train_one_seed(args, seed, train_ds, test_ds, device):
         f"head_params={sum(p.numel() for p in head.parameters())} "
         f"head_trainable={sum(p.numel() for p in head.parameters() if p.requires_grad)}"
     )
+    if alt:
+        print(f"  alternate: 前 {alt} 轮只训视觉塔 LoRA，其余轮只训文本塔 LoRA")
 
     if args.eval_init:
         top1_init, top5_init, _, _ = evaluate(
@@ -355,6 +366,23 @@ def train_one_seed(args, seed, train_ds, test_ds, device):
         torch.cuda.reset_peak_memory_stats()
     start_train = time.time()
     for epoch in range(1, args.epochs + 1):
+        if alt:
+            phase_text = epoch > alt
+            if phase_text != active_text:
+                active_text = phase_text
+                for name, p in model.named_parameters():
+                    if name in lora_names:
+                        p.requires_grad = (
+                            name.startswith("transformer.")
+                            if phase_text
+                            else not name.startswith("transformer.")
+                        )
+                # 换阶段时必须清掉旧梯度，否则 optimizer 会拿上一阶段的 grad 继续更新
+                optimizer.zero_grad(set_to_none=True)
+                print(
+                    f"  [phase] epoch {epoch}: train "
+                    f"{'text' if phase_text else 'visual'} tower LoRA only"
+                )
         model.train()
         head.train()
         total_loss = 0.0
@@ -403,7 +431,7 @@ def train_one_seed(args, seed, train_ds, test_ds, device):
                 best_val_top1, best_val_top5 = val_top1, val_top5
                 if val_loader is not None:
                     # 记下最优轮的权重，训练结束后再用完整测试集评一次
-                    best_snapshot = snapshot(model, head)
+                    best_snapshot = snapshot(model, head, lora_names)
                 else:
                     best_top1, best_top5 = top1_eval, top5_eval
             curve_rows.append(
@@ -567,6 +595,13 @@ def parse_args():
         "--no-visual-lora",
         action="store_true",
         help="不注入视觉 LoRA，只保留文本塔 LoRA（配合 --text-lora 做「只调文本塔」）",
+    )
+    parser.add_argument(
+        "--alternate-epochs",
+        type=int,
+        default=0,
+        help="交替训练：前 N 轮只训视觉塔 LoRA（文本塔冻结），其余轮只训文本塔 LoRA；"
+        "0 表示不启用。需同时打开 --text-lora（两塔都注入，分类器用重算原型）",
     )
     parser.add_argument(
         "--head-scale", type=float, default=100.0, help="文本头的 logit scale"

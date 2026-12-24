@@ -29,6 +29,16 @@ OUT = ROOT / "experiments/results/lora_text_lora_val.csv"
 VAL_OUT = ROOT / "experiments/results/validation_text_lora.csv"
 CURVE_OUT = ROOT / "experiments/results/curve_text_lora_val.csv"
 
+# 交替训练（先视觉塔、后文本塔）单独一套文件，避免和上面的 30 行混淆
+ALT_OUT = ROOT / "experiments/results/lora_text_alt_val.csv"
+ALT_VAL_OUT = ROOT / "experiments/results/validation_text_alt.csv"
+ALT_CURVE_OUT = ROOT / "experiments/results/curve_text_alt_val.csv"
+
+# 等预算对照（20 轮）：交替 10+10 vs 联合 20，回答「交替是否只是因为每个塔只训了 5 轮才输」
+EQB_OUT = ROOT / "experiments/results/lora_text_eqb_val.csv"
+EQB_VAL_OUT = ROOT / "experiments/results/validation_text_eqb.csv"
+EQB_CURVE_OUT = ROOT / "experiments/results/curve_text_eqb_val.csv"
+
 DATA = {
     "cifar100": [
         "--dataset", "cifar100",
@@ -52,13 +62,24 @@ DATA = {
 SHORT = {"cifar100": "cifar", "flowers102": "flowers", "dtd": "dtd"}
 
 CONFIGS = [
-    ("texttower", ["--text-lora", "--no-visual-lora", "--head-init", "text", "--freeze-head"]),
-    ("dual_text", ["--text-lora", "--head-init", "text", "--freeze-head"]),
+    ("texttower", ["--text-lora", "--no-visual-lora", "--head-init", "text", "--freeze-head"], 10),
+    ("dual_text", ["--text-lora", "--head-init", "text", "--freeze-head"], 10),
+]
+
+# 交替训练：两塔都注入，前 5 轮只训视觉塔、后 5 轮只训文本塔（同 10 轮预算）
+ALT_CONFIGS = [
+    ("alternate", ["--text-lora", "--head-init", "text", "--freeze-head", "--alternate-epochs", "5"], 10),
+]
+
+# 等预算对照：两组都是 20 轮总预算，交替组每个塔各拿 10 轮
+EQB_CONFIGS = [
+    ("joint20", ["--text-lora", "--head-init", "text", "--freeze-head"], 20),
+    ("alternate20", ["--text-lora", "--head-init", "text", "--freeze-head", "--alternate-epochs", "10"], 20),
 ]
 
 
-def tag_for(dataset, config):
-    return f"lora_{SHORT[dataset]}_{config}_val"
+def tag_for(dataset, config, suffix=""):
+    return f"lora_{SHORT[dataset]}_{config}{suffix}_val"
 
 
 def done_pairs(val_path):
@@ -68,14 +89,14 @@ def done_pairs(val_path):
     return {(r.method, int(r.seed)) for r in df.itertuples()}
 
 
-def build_cmd(dataset, tag, extra, seed):
+def build_cmd(dataset, tag, extra, seed, epochs, out, val_out, curve_out):
     return [
         sys.executable, "-u", str(ROOT / "scripts/run_lora.py"),
         *DATA[dataset],
-        "--shots", "16", "--lr", "1e-4", "--epochs", "10",
+        "--shots", "16", "--lr", "1e-4", "--epochs", str(epochs),
         "--eval-every", "1", "--curve-test-limit", "300",
         *extra, "--seeds", str(seed), "--tag", tag,
-        "--out", str(OUT), "--val-out", str(VAL_OUT), "--val-curve-out", str(CURVE_OUT),
+        "--out", str(out), "--val-out", str(val_out), "--val-curve-out", str(curve_out),
     ]
 
 
@@ -83,25 +104,49 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--seeds", default="0,1,2,3,4")
     parser.add_argument("--only", default="", help="只跑指定 tag（逗号分隔）")
+    parser.add_argument(
+        "--mode",
+        choices=["text", "alt", "eqb"],
+        default="text",
+        help="text = 只调文本塔 / 双塔（30 run）；alt = 交替训练（10 run）；"
+        "eqb = 20 轮等预算对照：联合 vs 交替 10+10（20 run）",
+    )
     args = parser.parse_args()
     seeds = [int(s) for s in args.seeds.split(",") if s.strip()]
     only = {t for t in args.only.split(",") if t.strip()}
 
+    suffix = ""
+    if args.mode == "alt":
+        configs = ALT_CONFIGS
+        datasets = ["cifar100", "flowers102"]
+        out, val_out, curve_out = ALT_OUT, ALT_VAL_OUT, ALT_CURVE_OUT
+    elif args.mode == "eqb":
+        configs = EQB_CONFIGS
+        datasets = ["cifar100", "flowers102"]
+        out, val_out, curve_out = EQB_OUT, EQB_VAL_OUT, EQB_CURVE_OUT
+        suffix = "_eqb"
+    else:
+        configs = CONFIGS
+        datasets = list(DATA)
+        out, val_out, curve_out = OUT, VAL_OUT, CURVE_OUT
+
     todo = []
-    for dataset in DATA:
-        for config, extra in CONFIGS:
-            tag = tag_for(dataset, config)
+    for dataset in datasets:
+        for config, extra, epochs in configs:
+            tag = tag_for(dataset, config, suffix)
             if only and tag not in only:
                 continue
-            todo += [(dataset, tag, extra, s) for s in seeds]
+            todo += [(dataset, tag, extra, epochs, s) for s in seeds]
 
-    done = done_pairs(VAL_OUT)
-    todo = [t for t in todo if (t[1], t[3]) not in done]
+    done = done_pairs(val_out)
+    todo = [t for t in todo if (t[1], t[4]) not in done]
     print(f"todo={len(todo)} runs", flush=True)
 
-    for i, (dataset, tag, extra, seed) in enumerate(todo, 1):
+    for i, (dataset, tag, extra, epochs, seed) in enumerate(todo, 1):
         print(f"\n[{i}/{len(todo)}] {tag} seed={seed}", flush=True)
-        proc = subprocess.run(build_cmd(dataset, tag, extra, seed), cwd=str(ROOT))
+        proc = subprocess.run(
+            build_cmd(dataset, tag, extra, seed, epochs, out, val_out, curve_out), cwd=str(ROOT)
+        )
         if proc.returncode != 0:
             print(f"FAILED {tag} seed={seed} (exit {proc.returncode})", flush=True)
     print("\nALL DONE", flush=True)
