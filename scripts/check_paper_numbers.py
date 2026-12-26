@@ -191,6 +191,30 @@ def build_expectations():
         exp.append((f"20 轮联合 {label} Top-1", mean_pct(eqb, f"lora_{short}_joint20_eqb_val"), (2,)))
         exp.append((f"20 轮交替 {label} Top-1", mean_pct(eqb, f"lora_{short}_alternate20_eqb_val"), (2,)))
 
+    # 域偏移诊断（domain_shift_diagnostic.csv）：干净基线 + 各严重度 15 个腐蚀集的均值
+    ds = load("domain_shift_diagnostic.csv")
+    corrupt = ds[ds.corruption != "clean"]
+    clean_row = ds[ds.corruption == "clean"].iloc[0]
+    exp.append(("CIFAR-100-C 干净 zero-shot", float(clean_row.zero_shot_top1), (2,)))
+    exp.append(("CIFAR-100-C 干净 NCM", float(clean_row.ncm_top1), (2,)))
+    exp.append(("CIFAR-100-C 干净 Δ", float(clean_row.delta), (2,)))
+    for sev in (1, 2, 3, 4, 5):
+        sub = corrupt[corrupt.severity == sev]
+        exp.append((f"CIFAR-100-C s{sev} zero-shot", float(sub.zero_shot_top1.mean()), (2,)))
+        exp.append((f"CIFAR-100-C s{sev} NCM", float(sub.ncm_top1.mean()), (2,)))
+        exp.append((f"CIFAR-100-C s{sev} Δ", float(sub.delta.mean()), (2,)))
+    exp.append(("CIFAR-100-C 最负 Δ", float(corrupt.delta.min()), (2,)))
+    exp.append(("CIFAR-100-C 最缓 Δ", float(corrupt.delta.max()), (2,)))
+    s5 = corrupt[corrupt.severity == 5]
+    exp.append(("CIFAR-100-C zero-shot 掉点", float(clean_row.zero_shot_top1) - float(s5.zero_shot_top1.mean()), (2,)))
+    exp.append(("CIFAR-100-C NCM 掉点", float(clean_row.ncm_top1) - float(s5.ncm_top1.mean()), (2,)))
+    pix = corrupt[corrupt.corruption == "pixelate"].sort_values("severity")
+    gla = corrupt[corrupt.corruption == "glass_blur"].sort_values("severity")
+    exp.append(("pixelate s1 Δ", float(pix.delta.iloc[0]), (2,)))
+    exp.append(("pixelate s5 Δ", float(pix.delta.iloc[-1]), (2,)))
+    exp.append(("glass_blur s1 Δ", float(gla.delta.iloc[0]), (2,)))
+    exp.append(("glass_blur s5 Δ", float(gla.delta.iloc[-1]), (2,)))
+
     return exp
 
 

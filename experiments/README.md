@@ -710,6 +710,21 @@ python scripts/plot_diagnostic_shots.py   # → reports/figures/diagnostic_shots
 3. 实用结论：诊断的成本可以从 16 张/类降到约 4 张/类（四分之一预算），仍是 training-free；16-shot NCM 行复现 Table 5；符号在两种 16-shot 分类器（NCM / 逻辑回归）的每一个 shots × 数据集格子上都一致。
 4. 已写入 `P1_draft.md` §4.7 第 6 点、Figure 4（两面板：NCM 左、LP 右；原逐类解剖图顺延为 Figure 5）与 §5.1 末句；`check_paper_numbers.py` 已纳入 15 个 NCM Δ、15 个 LP Δ 与 4-shot 的 seed 区间（166 项）。
 
+#### 诊断量在 CIFAR-100-C 上的稳定性（域偏移，2026-12-25）
+
+问题：诊断量 `NCM − zero-shot` 都算在同一测试集上，若测试集发生分布偏移，符号还成立吗？做法是**干净训练、带噪部署**：16-shot 类均值仍从干净训练集取，只替换测试集为官方 CIFAR-100-C（15 腐蚀 × 5 档，每格 10,000 张，5 seeds）。
+
+```powershell
+python scripts/fetch_cifar100c.py                  # 下载 + 解压 + 转 parquet + 诊断（可断点续传）
+python scripts/prepare_cifar100_c.py --severities 1,2,3,4   # → data/cifar100_c/<corruption>_s<sev>/
+python scripts/domain_shift_diagnostic.py --severities 1,2,3,4,5 --limit 0
+```
+
+- 干净基线复现 Table 5：75.75 / 75.18 / −0.57（与 §4.7 完全一致，可作为数据对齐的校验）。
+- 5 档均值：zero-shot 61.61→35.50，NCM 57.89→29.63，Δ −3.72→−5.87，**75 个格子全为负**，范围 −0.05 ～ −8.56。
+- 平均随严重度单调、但有递减；逐腐蚀类型只有 5/15 单调，brightness 稳定在 −2 附近，pixelate（−3.10→−0.05）与 glass_blur（−5.21→−3.25）反向收敛。
+- 已写入 `P1_draft.md` §4.7.2 + Table 6；`check_paper_numbers.py` 已纳入 6 行 × 3 列与 4 个端点（222 项）。
+
 #### 配对检验的 Holm 校正（2026-12-22）
 
 ```powershell

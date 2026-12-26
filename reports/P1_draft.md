@@ -330,9 +330,26 @@ A third nuance is skew. The gain is shared by the majority of classes — $\Delt
 
 **Figure 5: Per-class effect of replacing the class name with 16 class means.** Each point is one class. The horizontal axis is the cosine similarity between the class name and its closest other class name in CLIP text space; the vertical axis is the per-class difference $\Delta = \text{NCM} - \text{zero-shot}$ in top-1 accuracy, averaged over five seeds with class-equal weighting. One panel per dataset. All three clouds are flat, and the Flowers102 and DTD clouds sit above zero while the CIFAR-100 cloud straddles it: the gain from using the data instead of the names is almost independent of how similar the names are, and it is a property of the dataset rather than of individual ambiguous names. The three classes with the largest gain in each panel are labelled. Artifacts: `error_anatomy` (`experiments/results/error_anatomy_summary.csv`, `reports/figures/error_anatomy.png`).
 
+### 4.7.2 The diagnostic under distribution shift
+
+The diagnostic is computed on frozen features, and both of its terms are measured on the same test set. A practitioner may therefore ask whether it survives a shift between the images that build the classifier and the images it is scored on. We test this on CIFAR-100-C (Hendrycks & Dietterich, 2019), which applies 15 corruption types at five severities to the CIFAR-100 test set. The 16-shot class means are built from the clean training split, as in §4.7, and only the test set is replaced, which is the "clean training, corrupted deployment" situation.
+
+Table 6: zero-shot versus 16-shot NCM on CIFAR-100-C (10,000 test images per corruption set, 5 shot splits; each row averages the 15 corruption types).
+
+| Test set | zero-shot | 16-shot NCM | Δ |
+|---|---:|---:|---:|
+| clean | 75.75 | 75.18 | −0.57 |
+| severity 1 | 61.61 | 57.89 | −3.72 |
+| severity 2 | 55.69 | 51.07 | −4.62 |
+| severity 3 | 50.08 | 44.84 | −5.24 |
+| severity 4 | 44.28 | 38.47 | −5.80 |
+| severity 5 | 35.50 | 29.63 | −5.87 |
+
+The sign never flips: the 16-shot classifier stays behind the class names in all 75 corruption cells, with Δ between −0.05 and −8.56, so the recommendation to keep the text prototypes on coarse-grained data is not an artefact of a clean test set. The margin grows with severity on average (−3.72 at severity 1 to −5.87 at severity 5, with diminishing returns after severity 3), because the class means are the more fragile of the two classifiers: between the clean and the severity-5 test sets zero-shot loses 40.25 points and the NCM 45.55. The growth is not uniform. It is monotone in only 5 of the 15 corruptions; brightness stays near −2 throughout, and pixelate (−3.10 to −0.05) and glass_blur (−5.21 to −3.25) move the other way, i.e. the two classifiers converge when the corruption preserves local structure. What the experiment establishes is therefore the stability of the sign, not a monotone relation between severity and margin. Whether the LoRA-adapted heads keep the ordering of §4.5 on corrupted test data is a training-based question that we leave open. Artifact: `scripts/domain_shift_diagnostic.py` on `data/cifar100_c` and `experiments/results/domain_shift_diagnostic.csv`.
+
 ### 4.8 Limitations
 
-- **Three datasets, one prompt.** CIFAR-100 (coarse objects), Flowers102 (fine-grained flowers) and DTD (texture attributes) cover three kinds of class vocabulary, but all are small-image benchmarks and the diagnostic rests on three points. Stanford Cars or a domain-shift benchmark would test whether the rule holds where the 16-shot classifier is only moderately better than the names. All main numbers use one prompt template; the template-sensitivity check in §4.7 shows the sign of the diagnostic is unchanged, but the absolute zero-shot level of DTD in particular is prompt-sensitive (+4.95 with "a {class} texture.").
+- **Three datasets, one prompt.** CIFAR-100 (coarse objects), Flowers102 (fine-grained flowers) and DTD (texture attributes) cover three kinds of class vocabulary, but all are small-image benchmarks and the diagnostic rests on three points. Stanford Cars would test whether the rule holds where the 16-shot classifier is only moderately better than the names; one domain-shift benchmark is covered in §4.7.2, where the sign is stable, but only on coarse-grained data. All main numbers use one prompt template; the template-sensitivity check in §4.7 shows the sign of the diagnostic is unchanged, but the absolute zero-shot level of DTD in particular is prompt-sensitive (+4.95 with "a {class} texture.").
 - **One backbone.** All results use ViT-B/32; larger backbones have stronger text priors and may shift the crossover point.
 - **Five seeds.** With $n=5$, non-parametric tests cannot reach $p<0.05$; we rely on paired $t$-tests and bootstrap intervals. Ten seeds would be needed for a fully non-parametric claim.
 - **Fixed epoch budget.** The 10-epoch budget is selected on validation for every method, but the search is coarse (10 for LoRA, 20/50 for the baselines); a finer sweep could change the ranking by a few tenths.
@@ -361,11 +378,12 @@ We asked when a language-initialized classifier helps in few-shot CLIP adaptatio
 
 ## References
 
-> 投稿用 BibTeX 条目见 `reports/refs.bib`（13 条，键名为「第一作者 + 年份」；`zhou2022coop` / `zhou2022cocoop` 分别对应下面的 2022a / 2022b）。卷期页码已联网核对；无法确认页码的条目只保留 DOI。下面保留人读版本，投稿时按会议模板换 `\cite{}`。
+> 投稿用 BibTeX 条目见 `reports/refs.bib`（15 条，键名为「第一作者 + 年份」；`zhou2022coop` / `zhou2022cocoop` 分别对应下面的 2022a / 2022b）。卷期页码已联网核对；无法确认页码的条目只保留 DOI。下面保留人读版本，投稿时按会议模板换 `\cite{}`。
 
 - Cimpoi, M., Maji, S., Kokkinos, I., Mohamed, S., Vedaldi, A. (2014). Describing textures in the wild. *CVPR*.
 - Gao, B.-B., Zhou, Y., Yan, J., Cai, Y., Zhang, W., Wang, M., Liu, J., Liu, Y., Wang, L., Wang, C. (2026). AdaptCLIP: Adapting CLIP for universal visual anomaly detection. *AAAI*, 40(6), 4095–4103.
 - Gao, P., Geng, S., Zhang, R., Ma, T., Fang, R., Zhang, Y., Li, H., Qiao, Y. (2024). CLIP-Adapter: Better vision-language models with feature adapters. *International Journal of Computer Vision*.
+- Hendrycks, D., Dietterich, T. (2019). Benchmarking neural network robustness to common corruptions and perturbations. *ICLR*.
 - Houlsby, N., Giurgiu, A., Jastrzebski, S., Morrone, B., De Laroussilhe, Q., Gesmundo, A., Attariyan, M., Gelly, S. (2019). Parameter-efficient transfer learning for NLP. *ICML*.
 - Hu, E. J., Shen, Y., Wallis, P., Allen-Zhu, Z., Li, Y., Wang, S., Wang, L., Chen, W. (2022). LoRA: Low-rank adaptation of large language models. *ICLR*.
 - Jia, M., Tang, L., Chen, B.-C., Cardie, C., Belongie, S., Hariharan, B., Lim, S.-N. (2022). Visual prompt tuning. *ECCV*.
