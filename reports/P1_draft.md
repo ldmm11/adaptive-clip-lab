@@ -345,11 +345,37 @@ Table 6: zero-shot versus 16-shot NCM on CIFAR-100-C (10,000 test images per cor
 | severity 4 | 44.28 | 38.47 | −5.80 |
 | severity 5 | 35.50 | 29.63 | −5.87 |
 
-The sign never flips: the 16-shot classifier stays behind the class names in all 75 corruption cells, with Δ between −0.05 and −8.56, so the recommendation to keep the text prototypes on coarse-grained data is not an artefact of a clean test set. The margin grows with severity on average (−3.72 at severity 1 to −5.87 at severity 5, with diminishing returns after severity 3), because the class means are the more fragile of the two classifiers: between the clean and the severity-5 test sets zero-shot loses 40.25 points and the NCM 45.55. The growth is not uniform. It is monotone in only 5 of the 15 corruptions; brightness stays near −2 throughout, and pixelate (−3.10 to −0.05) and glass_blur (−5.21 to −3.25) move the other way, i.e. the two classifiers converge when the corruption preserves local structure. What the experiment establishes is therefore the stability of the sign, not a monotone relation between severity and margin. Whether the LoRA-adapted heads keep the ordering of §4.5 on corrupted test data is a training-based question that we leave open. Artifact: `scripts/domain_shift_diagnostic.py` on `data/cifar100_c` and `experiments/results/domain_shift_diagnostic.csv`.
+The sign never flips: the 16-shot classifier stays behind the class names in all 75 corruption cells, with Δ between −0.05 and −8.56, so the recommendation to keep the text prototypes on coarse-grained data is not an artefact of a clean test set. The margin grows with severity on average (−3.72 at severity 1 to −5.87 at severity 5, with diminishing returns after severity 3), because the class means are the more fragile of the two classifiers: between the clean and the severity-5 test sets zero-shot loses 40.25 points and the NCM 45.55. The growth is not uniform. It is monotone in only 5 of the 15 corruptions; brightness stays near −2 throughout, and pixelate (−3.10 to −0.05) and glass_blur (−5.21 to −3.25) move the other way, i.e. the two classifiers converge when the corruption preserves local structure. What the experiment establishes is therefore the stability of the sign, not a monotone relation between severity and margin. Whether the LoRA-adapted heads keep the ordering of §4.5 on corrupted test data is a training-based question, which we take up in §4.7.3. Artifact: `scripts/domain_shift_diagnostic.py` on `data/cifar100_c` and `experiments/results/domain_shift_diagnostic.csv`.
+
+### 4.7.3 The head ranking survives corruption
+
+The diagnostic in §4.7.2 evaluates frozen features, so it says nothing about whether the head ordering we report survives adaptation under domain shift. We therefore train on the clean 16-shot split with exactly the hyperparameters of Tables 4a and 4b and evaluate the adapted model on each corrupted test set (Table 7). The frozen text head is better than the random head on all fifteen corruptions, by +1.81 (impulse noise) to +8.31 (defocus blur) points, mean +3.98; on the clean test set the same comparison gives +1.87 (81.30 vs 79.43). The gap is therefore not an artefact of clean evaluation — it roughly doubles — and keeping the language-initialized classifier is the safer choice when the deployment distribution is unknown. Absolute accuracy falls sharply for both heads (defocus blur: 51.98 and 43.66 against 81.30 and 79.43 clean), so this is a statement about the relative ordering, not about robustness. The gain is largest for the three out-of-focus and motion corruptions (defocus blur +8.31, motion blur +7.07, zoom blur +6.68) and smallest for the noise family (impulse +1.81, gaussian +2.26, shot +2.54), the two extremes of how much class-level structure the corruption leaves intact.
+
+Table 7: LoRA adapted on clean 16-shot CIFAR-100 and evaluated on CIFAR-100-C severity 5 (10,000 test images per corruption set; Top-1, mean ± std over five seeds).
+
+| Corruption | Random head | Frozen text head | Δ |
+|---|---:|---:|---:|
+| brightness | 66.73 ± 0.65 | 69.42 ± 0.61 | +2.69 |
+| contrast | 18.34 ± 1.52 | 22.51 ± 1.16 | +4.17 |
+| defocus_blur | 43.66 ± 2.14 | 51.98 ± 1.11 | +8.31 |
+| elastic_transform | 32.27 ± 1.19 | 36.91 ± 1.35 | +4.64 |
+| fog | 31.23 ± 1.70 | 34.31 ± 1.44 | +3.09 |
+| frost | 43.25 ± 1.01 | 46.25 ± 1.36 | +3.00 |
+| gaussian_noise | 23.71 ± 0.83 | 25.97 ± 1.93 | +2.26 |
+| glass_blur | 18.20 ± 1.39 | 21.43 ± 1.22 | +3.22 |
+| impulse_noise | 22.64 ± 0.58 | 24.45 ± 0.76 | +1.81 |
+| jpeg_compression | 39.01 ± 1.28 | 43.23 ± 1.04 | +4.22 |
+| motion_blur | 37.08 ± 1.95 | 44.15 ± 1.09 | +7.07 |
+| pixelate | 22.48 ± 1.37 | 26.07 ± 1.75 | +3.59 |
+| shot_noise | 26.21 ± 0.89 | 28.75 ± 1.72 | +2.54 |
+| snow | 47.59 ± 1.30 | 49.97 ± 0.71 | +2.39 |
+| zoom_blur | 46.03 ± 1.53 | 52.70 ± 0.65 | +6.68 |
+
+Artifact: `scripts/run_lora.py --data-root data/cifar100_c/<corruption>_s5` with 10 epochs, five seeds, written to `experiments/results/validation_cifar_c_heads.csv`.
 
 ### 4.8 Limitations
 
-- **Three datasets, one prompt.** CIFAR-100 (coarse objects), Flowers102 (fine-grained flowers) and DTD (texture attributes) cover three kinds of class vocabulary, but all are small-image benchmarks and the diagnostic rests on three points. Stanford Cars would test whether the rule holds where the 16-shot classifier is only moderately better than the names; one domain-shift benchmark is covered in §4.7.2, where the sign is stable, but only on coarse-grained data. All main numbers use one prompt template; the template-sensitivity check in §4.7 shows the sign of the diagnostic is unchanged, but the absolute zero-shot level of DTD in particular is prompt-sensitive (+4.95 with "a {class} texture.").
+- **Three datasets, one prompt.** CIFAR-100 (coarse objects), Flowers102 (fine-grained flowers) and DTD (texture attributes) cover three kinds of class vocabulary, but all are small-image benchmarks and the diagnostic rests on three points. Stanford Cars would test whether the rule holds where the 16-shot classifier is only moderately better than the names; one domain-shift benchmark is covered in §4.7.2 and §4.7.3, where both the sign of the diagnostic and the head ordering are stable, but only on coarse-grained data. All main numbers use one prompt template; the template-sensitivity check in §4.7 shows the sign of the diagnostic is unchanged, but the absolute zero-shot level of DTD in particular is prompt-sensitive (+4.95 with "a {class} texture.").
 - **One backbone.** All results use ViT-B/32; larger backbones have stronger text priors and may shift the crossover point.
 - **Five seeds.** With $n=5$, non-parametric tests cannot reach $p<0.05$; we rely on paired $t$-tests and bootstrap intervals. Ten seeds would be needed for a fully non-parametric claim.
 - **Fixed epoch budget.** The 10-epoch budget is selected on validation for every method, but the search is coarse (10 for LoRA, 20/50 for the baselines); a finer sweep could change the ranking by a few tenths.

@@ -725,6 +725,25 @@ python scripts/domain_shift_diagnostic.py --severities 1,2,3,4,5 --limit 0
 - 平均随严重度单调、但有递减；逐腐蚀类型只有 5/15 单调，brightness 稳定在 −2 附近，pixelate（−3.10→−0.05）与 glass_blur（−5.21→−3.25）反向收敛。
 - 已写入 `P1_draft.md` §4.7.2 + Table 6；`check_paper_numbers.py` 已纳入 6 行 × 3 列与 4 个端点（222 项）。
 
+#### 腐蚀测试集上的分类头排序（域偏移第二阶段，2026-12-28）
+
+问题：§4.7.2 的诊断只算冻结特征，没回答「干净训练得到的『冻结文本头优于随机头』在腐蚀测试集上是否还成立」。做法是**干净 16-shot 训练、腐蚀测试集评测**，超参与 Table 4a/4b 完全一致（r=8、α=16、lr 1e-4、10 轮、val 选轮），测试集换成 `data/cifar100_c/<corruption>_s5`，5 seeds。
+
+```powershell
+# 驱动在临时目录，正式脚本为 run_lora.py 直接指定腐蚀集数据根
+python scripts/run_lora.py --dataset cifar100 --data-root data/cifar100_c/defocus_blur_s5 \
+  --shots 16 --val-shots 16 --epochs 10 --eval-every 1 --lr 1e-4 --curve-test-limit 300 \
+  --seeds 0,1,2,3,4 --tag lora_defocus_blur_s5_textF_val \
+  --text-lora --head-init text --freeze-head \
+  --out experiments/results/lora_cifar_c_heads.csv \
+  --val-out experiments/results/validation_cifar_c_heads.csv
+```
+
+- 15 腐蚀 × 2 头 × 5 seeds = 150 行；**冻结文本头 15/15 全部优于随机头**，差 +1.81（impulse_noise）～ +8.31（defocus_blur），均值 +3.98，而干净测试集是 +1.87。
+- 失焦/运动类增益最大（defocus +8.31、motion +7.07、zoom +6.68），噪声类最小（impulse +1.81、gaussian +2.26、shot +2.54）；绝对精度两者都大幅下降（defocus 51.98 / 43.66 vs 干净 81.30 / 79.43），所以结论是「相对排序稳定」而非「鲁棒」。
+- 已写入 `P1_draft.md` §4.7.3 + Table 7，并同步 §4.7.2 末句与 §4.8 第一条；`check_paper_numbers.py` 纳入 30 个格子 + 4 个差值端点（259 项）。
+- 注意：驱动脚本放在临时目录未入库，可重入的关键是先按 `(method, seed)` 去重再只补缺失 seed（中断/断电多次，CSV 曾出现重复行）。
+
 #### 配对检验的 Holm 校正（2026-12-22）
 
 ```powershell

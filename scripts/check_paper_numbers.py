@@ -215,6 +215,27 @@ def build_expectations():
     exp.append(("glass_blur s1 Δ", float(gla.delta.iloc[0]), (2,)))
     exp.append(("glass_blur s5 Δ", float(gla.delta.iloc[-1]), (2,)))
 
+    # 表 7（§4.7.3）：干净 16-shot 训练 + 腐蚀测试集，两个分类头 × 5 seeds
+    heads = load("validation_cifar_c_heads.csv")
+    heads["corruption"] = heads.method.str.extract(r"lora_(.+)_s5_(?:textF|random)_val")[0]
+    heads["head"] = heads.method.str.extract(r"lora_.+_s5_(textF|random)_val")[0]
+    t7 = heads.pivot_table(
+        index="corruption", columns="head", values="test_top1_at_best", aggfunc="mean"
+    ) * PCT
+    for corruption in sorted(t7.index):
+        exp.append((f"Table 7 {corruption} 随机头", float(t7.loc[corruption, "random"]), (2,)))
+        exp.append((f"Table 7 {corruption} 冻结文本头", float(t7.loc[corruption, "textF"]), (2,)))
+    t7_delta = t7["textF"] - t7["random"]
+    exp.append(("Table 7 平均差", float(t7_delta.mean()), (2,)))
+    exp.append(("Table 7 最小差", float(t7_delta.min()), (2,)))
+    exp.append(("Table 7 最大差", float(t7_delta.max()), (2,)))
+    for family, label in [
+        (["defocus_blur", "motion_blur", "zoom_blur"], "失焦运动类"),
+        (["gaussian_noise", "shot_noise", "impulse_noise"], "噪声类"),
+    ]:
+        exp.append((f"Table 7 {label}最小差", float(t7_delta[family].min()), (2,)))
+        exp.append((f"Table 7 {label}最大差", float(t7_delta[family].max()), (2,)))
+
     return exp
 
 
