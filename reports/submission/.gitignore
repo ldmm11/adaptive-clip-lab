@@ -1,0 +1,6 @@
+# 构建中间产物（由 scripts/build_submission.py 生成，不入库）
+_submission.md
+latex/*.aux
+latex/*.log
+latex/*.out
+latex/P1_draft.pdf
