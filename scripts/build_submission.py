@@ -98,10 +98,46 @@ def clean_markdown(text):
     # 5) 图片保留路径但去掉 alt 文本里的“Figure N”，避免与下方正式图注重复
     text = re.sub(r"!\[Figure\s*[0-9A-B]+\]\(([^)]+)\)", r"![](\1)", text)
 
+    # 5b) 图注并入图片：把紧跟图片的 "**Figure N: …** …" 段落并进 alt 文本，
+    #     这样 LaTeX 里图片与图注是同一个浮动体，正文可以把页面填满而图注不会走散
+    text = merge_figure_captions(text)
+
     # 6) 标题改成正式题目（去掉 “P1 Draft —” 前缀）
     text = re.sub(r"^# .*$", f"# {TITLE}", text, count=1, flags=re.M)
 
     return re.sub(r"\n{3,}", "\n\n", text).strip() + "\n"
+
+
+def merge_figure_captions(text):
+    """把「图片 + 空行 + 加粗图注」合成为带图注的图片。"""
+    lines = text.split("\n")
+    out = []
+    i = 0
+    while i < len(lines):
+        image = re.match(r"^!\[[^\]]*\]\(([^)]+)\)\s*$", lines[i])
+        has_caption = (
+            image
+            and i + 2 < len(lines)
+            and not lines[i + 1].strip()
+            and lines[i + 2].startswith("**Figure ")
+        )
+        if has_caption:
+            path = image.group(1)
+            caption = re.sub(r"\*\*(.+?)\*\*", r"\1", lines[i + 2].strip())
+            caption = caption.replace("[", r"\[").replace("]", r"\]")
+            out.append(f"![{caption}]({path})")
+            i += 3
+            continue
+        out.append(lines[i])
+        i += 1
+    return "\n".join(out)
+
+
+def use_unnumbered_captions(tex_path):
+    """图注文字里已写死 “Figure N:”，改用 \\caption* 避免 LaTeX 再自动加编号。"""
+    text = tex_path.read_text(encoding="utf-8")
+    text = text.replace("\\caption{", "\\caption*{")
+    tex_path.write_text(text, encoding="utf-8")
 
 
 def polish_docx(path):
@@ -168,8 +204,10 @@ def build_docx(md_path):
 
 LATEX_HEADER = r"""
 \usepackage{float}
-\floatplacement{figure}{H}
-\usepackage{placeins}
+\usepackage{caption}
+\captionsetup{font=small,justification=raggedright,singlelinecheck=false,labelformat=empty}
+\floatplacement{figure}{htbp}
+\usepackage[section]{placeins}
 \usepackage{microtype}
 \setlength{\emergencystretch}{3em}
 \renewcommand{\arraystretch}{1.05}
@@ -198,6 +236,7 @@ def build_pdf(md_path):
     )
 
     xelatex = xelatex_path()
+    use_unnumbered_captions(tex)
     for run in (1, 2):
         proc = subprocess.run(
             [
