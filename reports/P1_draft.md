@@ -77,7 +77,7 @@ Our setting is $K$-shot classification with $K=16$: for each class we sample $K$
 
 ### 3.2 Visual LoRA
 
-We keep every pretrained parameter of CLIP frozen and adapt only the visual tower with low-rank updates. For a frozen linear layer $W \in \mathbb{R}^{d_{\text{out}} \times d_{\text{in}}}$ we add a low-rank branch,
+We keep every pretrained parameter of CLIP frozen and, by default, adapt only the visual tower with low-rank updates. For a frozen linear layer $W \in \mathbb{R}^{d_{\text{out}} \times d_{\text{in}}}$ we add a low-rank branch,
 
 $$
 W' = W + \frac{\alpha}{r} BA, \qquad
@@ -86,7 +86,7 @@ $$
 
 with $A$ initialized from a Kaiming-uniform distribution and $B$ initialized to zero, so that $\Delta W = 0$ at the start of training and the adapted model initially reproduces the frozen one exactly.
 
-We inject LoRA into the three linear projections of every Transformer block of the visual tower: the attention output projection (`out_proj`) and the two MLP projections (`c_fc`, `c_proj`). For ViT-B/32 this yields 36 adapted layers and, with $r=8$, $\alpha=16$, a total of 884,736 trainable parameters (about 0.58% of the visual tower). Figure 1 summarizes the full pipeline. We deliberately do not adapt the text tower: the research question concerns where to put the adaptation budget, and keeping the text side frozen isolates the effect of visual adaptation.
+We inject LoRA into the three linear projections of every Transformer block of the visual tower: the attention output projection (`out_proj`) and the two MLP projections (`c_fc`, `c_proj`). For ViT-B/32 this yields 36 adapted layers and, with $r=8$, $\alpha=16$, a total of 884,736 trainable parameters (about 0.58% of the visual tower). Figure 1 summarizes the full pipeline. In the main experiments we adapt only the visual tower: the research question concerns where to put the adaptation budget, and keeping the text side frozen isolates the effect of visual adaptation. §4.3 reports the complementary control, in which the same low-rank budget is placed on the text tower instead, or split between the two towers.
 
 ![Figure 1](figures/fig1_method.png)
 
@@ -188,7 +188,7 @@ Observations:
 
 ### 4.3 Where to adapt
 
-Table 2: insertion positions (CIFAR-100, 5 seeds, val selected).
+Table 2a: insertion positions (CIFAR-100, 5 seeds, val selected).
 
 | Variant | Trainable params | Top-1 | Δ vs both |
 |---|---:|---:|---:|
@@ -196,7 +196,7 @@ Table 2: insertion positions (CIFAR-100, 5 seeds, val selected).
 | MLP only (`c_fc`, `c_proj`) | 737,280 | 81.10 ± 0.09 | −0.21 ($p=0.028$) |
 | both | 884,736 | **81.30 ± 0.13** | — |
 
-The MLP projections carry most of the gain: adapting only `c_fc`/`c_proj` recovers 81.10 of 81.30 at 83% of the parameters, while adapting only the attention output projection gives 79.77. The two sets are complementary but not additive in equal parts — the extra 147k parameters of `out_proj` buy 0.21 points, which is statistically detectable but small. For a tight budget, MLP-only is a reasonable compromise.
+Table 2a shows that the MLP projections carry most of the gain: adapting only `c_fc`/`c_proj` recovers 81.10 of 81.30 at 83% of the parameters, while adapting only the attention output projection gives 79.77. The two sets are complementary but not additive in equal parts — the extra 147k parameters of `out_proj` buy 0.21 points, which is statistically detectable but small. For a tight budget, MLP-only is a reasonable compromise.
 
 Table 2b: which tower is adapted (16 shots, 5 seeds, val selected). The classifier is the frozen text prototype in all four arms, recomputed from the text encoder at every step, so no head is trained and the only difference is which tower receives the low-rank update and on what schedule.
 
@@ -400,7 +400,7 @@ Our claim is conditional in three ways, and we prefer to state them as condition
 
 1. **Granularity is a summary, not the measured variable.** We chose a coarse-grained object dataset, a fine-grained flower dataset and a texture dataset, and what we actually measured is whether a 16-shot classifier beats the class names (Table 5); granularity only correlates with that quantity. DTD supports this reading: it is neither coarse objects nor fine-grained species, yet its position on the diagnostic (+17.68) places it with Flowers102 and its head ordering follows the diagnostic (random head 73.59 vs frozen text 71.06; tuned text 72.79 ties the random head). We therefore state the rule in terms of the diagnostic of §5.1 and treat granularity as a correlate. The boundary case — a dataset where the 16-shot classifier is only slightly better than the names — is untested.
 2. **Visual LoRA is not a universal winner.** It beats CLIP-Adapter on CIFAR-100 and Flowers102 but ties it on DTD, where the cheap feature adapter is already as good. The classifier choice is what the diagnostic predicts; the choice of visual adaptation method is a separate, dataset-dependent decision.
-3. **One backbone.** All results use ViT-B/32. Larger backbones have stronger text priors and are likely to shift the crossover point; whether the ordering of heads survives is an open question, not an assumption.
+3. **One backbone.** All results use ViT-B/32. Larger backbones have stronger text priors and are likely to shift the crossover point; whether the ordering of heads survives a change of backbone is an open question, not an assumption.
 4. **Statistics and budget.** Five seeds rule out non-parametric tests at $p<0.05$, and the epoch budget is coarse (10 for LoRA, 20/50 for the baselines). The gaps we rely on are three to five points, well above the seed noise of ±0.3, so we do not expect either limitation to reverse the ordering, but the exact magnitudes should be treated as approximate. On DTD the gap between the random and the tuned text head (+0.80) is not statistically significant with five seeds, and we report it as a tie.
 
 ### 5.3 Conclusion
@@ -506,10 +506,11 @@ Figure B3 shows the matched twenty-epoch budget of Table 2c. On Flowers102 the j
 - Fig. 1–5 均已有正式图注并内嵌图片引用（`figures/fig1_method.png`、`data_efficiency.png`、`pareto_cross_dataset.png`、`diagnostic_shots.png`、`error_anatomy.png`），图注只描述图上真实画出的元素（Fig. 3 三个 panel 的纵轴范围各自独立，zero-shot 是水平参考线而非 0 参数点）。
 - Fig. 2 已在 2026-12-22 用 val 协议重跑（`shots_val.csv`），§4.6 已同步，旧 5 轮数字不再引用；Fig. 3 已改为三面板（CIFAR / Flowers / DTD，`plot_pareto_cross_dataset.py`）；Fig. 4 为诊断量随 shots 变化（`diagnostic_shots.csv`），原逐类解剖图顺延为 Fig. 5。
 - §3.4 的“baselines 的预算也用 val 选”已在 §4.1 给出对应数字（CoOp 20/40ep、Adapter 20/50ep）；数字来自 5 seeds 的选定预算，备选预算只有 3 seeds。
-- 若补 text-tower LoRA 消融，§3.2 的“不适配文本塔”需要改成“默认不适配，附录给出对照”。
+- text-tower LoRA 消融已并入 §4.3（Table 2b/2c、Fig. B2/B3）；§3.2 已改为“主实验默认只适配视觉塔，§4.3 给出文本塔与双塔对照”。
 - 附录 A（逐 seed 表）已加：`scripts/per_seed_table.py` 从 CSV 直接生成 Table A1–A3，§3.4 已引用；正文里对附录的两条断言（Flowers 5/5 seed 方向一致、DTD seed 波动 2.12/2.98）已按表逐项核对。
-- 参考文献：`reports/refs.bib` 已建（13 条，与正文 (Author, Year) 一一对应），卷期页码已核对（CLIP-Adapter 是 IJCV 132(2):581–595，不是 arXiv 页码）；正文 `## References` 仍是人读版本，投稿时改用 `\cite{}`。
+- 参考文献：`reports/refs.bib` 已建（15 条，与正文 (Author, Year) 一一对应，新增 Hendrycks & Dietterich 2019 与数据集条目），卷期页码已核对（CLIP-Adapter 是 IJCV 132(2):581–595，不是 arXiv 页码）；正文 `## References` 仍是人读版本，投稿时改用 `\cite{}`。
 - 第三个数据集 DTD 已并入（2026-12-22）：§4.2 Table 1 加 DTD 列、§4.5 加 Table 4c、§4.7 Table 5 加 DTD 行与提示词敏感性、§4.7.1 逐类解剖加 DTD 面板（ρ=−0.014, p=0.93；高歧义 6 类 Δ=+22.58 vs 其余 +16.96）、§5.1–§5.3 已改写。
 - 诊断量 shots 敏感性（2026-12-22）：§4.7 第 6 点 + Fig. 4 + §5.1 末句，数字来自 `diagnostic_shots.csv`，checker 已覆盖。
+- 域偏移两阶段（2026-12-25 / 12-28）：§4.7.2 诊断符号稳定（Table 6，75 格全负）、§4.7.3 排序稳定（Table 7，15/15），并已提到 §1 贡献 5、§5.1 讨论、§5.3 结论与摘要。
 - 审稿式挑刺与 rebuttal 素材见 `reports/review_simulation.md`；多重比较的 Holm 敏感性检查见 `experiments/results/paired_tests_holm.md`（不写进正文数字）。
-- 下一步（若继续补实验）：10 seeds 以支持非参数检验；text-tower LoRA 消融（另一会话进行中）；Stanford Cars 或 domain-shift 数据集；Flowers 文本头 η=1e-2 一条（审稿人可能问）。
+- 仍缺（若要继续补实验）：10 seeds 以支持非参数检验；Stanford Cars 作为第四个数据集（诊断边界情形）；Flowers102 与 DTD 的腐蚀基准，用于检验 §4.7.3 的排序在“任务特定头胜出”的数据集上是否也保持。
