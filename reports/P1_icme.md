@@ -6,26 +6,26 @@ abstract: "CLIP provides a zero-shot classifier for free, but how to adapt it wi
 
 # 1. Introduction
 
-Contrastive vision-language models such as CLIP (Radford et al., 2021) come with a classifier that needs no training: the class names, embedded by the text encoder, are the classifier weights. Once a few labelled images per class exist, two recipes dominate. The first freezes both encoders and fits a linear probe on image features. The second keeps a small number of parameters trainable and either retains the language-derived classifier or replaces it.
+Contrastive vision-language models such as CLIP [1] come with a classifier that needs no training: the class names, embedded by the text encoder, are the classifier weights. Once a few labelled images per class exist, two recipes dominate. The first freezes both encoders and fits a linear probe on image features. The second keeps a small number of parameters trainable and either retains the language-derived classifier or replaces it.
 
 The two recipes encode opposite assumptions about the language prior. A linear probe assumes that 16 examples per class suffice to beat the class-name prototypes; prompt learning assumes the opposite and learns context tokens instead. Both have empirical support, which is why the field has not settled the question.
 
-We observe that the answer is a property of the dataset. On CIFAR-100 with 16 shots per class, a linear probe reaches 74.77% and loses to the zero-shot classifier (75.75%). Under the same budget on Flowers102 the probe reaches 92.26% against 70.40%, a gain of 21.9 points. The same amount of supervision is either insufficient to compete with the language prior or sufficient to beat it by a wide margin.
+We observe that the answer is a property of the dataset. On CIFAR-100 [2] with 16 shots per class, a linear probe reaches 74.77% and loses to the zero-shot classifier (75.75%). Under the same budget on Flowers102 [3] the probe reaches 92.26% against 70.40%, a gain of 21.9 points. The same amount of supervision is either insufficient to compete with the language prior or sufficient to beat it by a wide margin.
 
-Our approach is deliberately narrow: we fix the adaptation method — low-rank updates (Hu et al., 2022) injected into the frozen CLIP image tower — and vary only the classifier, keeping the text prototypes frozen, fine-tuning them with a small learning rate, or training a randomly initialized linear head. Holding visual adaptation fixed turns "which adaptation method is best" into "which classifier matches this dataset", a question controlled comparisons can answer.
+Our approach is deliberately narrow: we fix the adaptation method — low-rank updates [4] injected into the frozen CLIP image tower — and vary only the classifier, keeping the text prototypes frozen, fine-tuning them with a small learning rate, or training a randomly initialized linear head. Holding visual adaptation fixed turns "which adaptation method is best" into "which classifier matches this dataset", a question controlled comparisons can answer.
 
 Our contributions are:
 
-- A cross-dataset observation: a 16-shot linear probe is below zero-shot on CIFAR-100 (74.77 vs 75.75) and far above it on Flowers102 (92.26 vs 70.40) and DTD (69.50 vs 50.85), so the benefit of a language-initialized classifier cannot be reported as a general property of CLIP adaptation.
+- A cross-dataset observation: a 16-shot linear probe is below zero-shot on CIFAR-100 (74.77 vs 75.75) and far above it on Flowers102 (92.26 vs 70.40) and DTD [5] (69.50 vs 50.85), so the benefit of a language-initialized classifier cannot be reported as a general property of CLIP adaptation.
 - Classifier choice as the decisive variable: coarse-grained tasks favour text prototypes (81.30 frozen, 82.05 with prototype tuning), fine-grained tasks favour a task-specific head (96.61), with the frozen text head 5.19 points behind.
 - A training-free diagnostic — zero-shot accuracy versus a 16-shot nearest-class-mean classifier on frozen features — that separates the datasets and predicts which head wins.
 - Evidence that the recommendation, unlike the model, survives distribution shift: on fifteen corruption types the frozen text head keeps its advantage in every cell, while both heads lose more than half of their clean accuracy.
 
 # 2. Related Work
 
-**Prompt learning** keeps both encoders frozen and learns context around class names. CoOp (Zhou et al., 2022a) optimizes context tokens from a few labelled images, CoCoOp (Zhou et al., 2022b) conditions them on the image, and MaPLe (Khattak et al., 2023) couples textual and visual prompts. These methods place the adaptation budget on the text side by construction. Our results are complementary: prompt learning is competitive on our coarse-grained dataset (76.02 vs 75.75 zero-shot) but stays 5.28 points below visual LoRA, and on the fine-grained dataset it surpasses the linear probe (92.79 vs 92.26) yet remains 3.82 points below visual LoRA.
+**Prompt learning** keeps both encoders frozen and learns context around class names. CoOp [6] optimizes context tokens from a few labelled images, CoCoOp [7] conditions them on the image, and MaPLe [8] couples textual and visual prompts. These methods place the adaptation budget on the text side by construction. Our results are complementary: prompt learning is competitive on our coarse-grained dataset (76.02 vs 75.75 zero-shot) but stays 5.28 points below visual LoRA, and on the fine-grained dataset it surpasses the linear probe (92.79 vs 92.26) yet remains 3.82 points below visual LoRA.
 
-**Visual-side adaptation** keeps the text classifier and adapts features. CLIP-Adapter (Gao et al., 2024) adds a bottleneck residual branch; Tip-Adapter (Zhang et al., 2022) builds a non-parametric cache; VPT (Jia et al., 2022) inserts prompts into the image encoder; AdaptCLIP (Gao et al., 2026) targets universal anomaly detection. **Parameter-efficient fine-tuning** — adapters (Houlsby et al., 2019) and low-rank updates (Hu et al., 2022) — provides the mechanism we use, and the parameter–accuracy trade-off we measure is the one these methods optimize.
+**Visual-side adaptation** keeps the text classifier and adapts features. CLIP-Adapter [9] adds a bottleneck residual branch; Tip-Adapter [10] builds a non-parametric cache; VPT [11] inserts prompts into the image encoder; AdaptCLIP [12] targets universal anomaly detection. **Parameter-efficient fine-tuning** — adapters [13] and low-rank updates [4] — provides the mechanism we use, and the parameter–accuracy trade-off we measure is the one these methods optimize.
 
 # 3. Method
 
@@ -88,7 +88,7 @@ At four images per class the sign is already stable, so the measurement costs a 
 
 ## 4.4 Under distribution shift
 
-A practitioner may ask whether the diagnostic survives a shift between the images that build the classifier and the images it is scored on. We test this on CIFAR-100-C (Hendrycks & Dietterich, 2019): the class means are built from the clean training split and only the test set is replaced, which is the clean-training, corrupted-deployment situation. The sign never flips — the 16-shot classifier stays behind the names in all 75 corruption cells, with $\Delta$ between −0.05 and −8.56 — and the margin grows with severity on average because the class means are the more fragile classifier: between the clean and the severity-5 test sets zero-shot loses 40.25 points and the nearest-class-mean classifier 45.55 (Table 3).
+A practitioner may ask whether the diagnostic survives a shift between the images that build the classifier and the images it is scored on. We test this on CIFAR-100-C [14]: the class means are built from the clean training split and only the test set is replaced, which is the clean-training, corrupted-deployment situation. The sign never flips — the 16-shot classifier stays behind the names in all 75 corruption cells, with $\Delta$ between −0.05 and −8.56 — and the margin grows with severity on average because the class means are the more fragile classifier: between the clean and the severity-5 test sets zero-shot loses 40.25 points and the nearest-class-mean classifier 45.55 (Table 3).
 
 Table 3: Zero-shot versus 16-shot nearest class means on CIFAR-100-C, each corrupted row averaged over the 15 corruption types (5 shot splits).
 
@@ -111,18 +111,30 @@ Two conditions bound the claim. The rule is ordinal: it decides which classifier
 
 # References
 
-- Cimpoi, M., Maji, S., Kokkinos, I., Mohamed, S., Vedaldi, A. (2014). Describing textures in the wild. *CVPR*.
-- Gao, B.-B., Zhou, Y., Yan, J., Cai, Y., Zhang, W., Wang, M., Liu, J., Liu, Y., Wang, L., Wang, C. (2026). AdaptCLIP: Adapting CLIP for universal visual anomaly detection. *AAAI*, 40(6), 4095–4103.
-- Gao, P., Geng, S., Zhang, R., Ma, T., Fang, R., Zhang, Y., Li, H., Qiao, Y. (2024). CLIP-Adapter: Better vision-language models with feature adapters. *International Journal of Computer Vision*.
-- Hendrycks, D., Dietterich, T. (2019). Benchmarking neural network robustness to common corruptions and perturbations. *ICLR*.
-- Houlsby, N., Giurgiu, A., Jastrzebski, S., Morrone, B., De Laroussilhe, Q., Gesmundo, A., Attariyan, M., Gelly, S. (2019). Parameter-efficient transfer learning for NLP. *ICML*.
-- Hu, E. J., Shen, Y., Wallis, P., Allen-Zhu, Z., Li, Y., Wang, S., Wang, L., Chen, W. (2022). LoRA: Low-rank adaptation of large language models. *ICLR*.
-- Jia, M., Tang, L., Chen, B.-C., Cardie, C., Belongie, S., Hariharan, B., Lim, S.-N. (2022). Visual prompt tuning. *ECCV*.
-- Khattak, M. U., Ferrandes, H. R., Naseer, M., Khan, S., Khan, F. S., Khan, S. (2023). MaPLe: Multi-modal prompt learning. *CVPR*.
-- Krizhevsky, A. (2009). Learning multiple layers of features from tiny images. *Technical report*.
-- Nilsback, M.-E., Zisserman, A. (2008). Automated flower classification over a large number of classes. *ICVGIP*.
-- Radford, A., Kim, J. W., Hallacy, C., Ramesh, A., Goh, G., Agarwal, S., Sastry, G., Askell, A., Mishkin, P., Clark, J., Krueger, G., Sutskever, I. (2021). Learning transferable visual models from natural language supervision. *ICML*.
-- Shu, M., Nie, W., Huang, D.-A., Yu, Z., Goldstein, T., Anandkumar, A., Xiao, C. (2022). Test-time prompt tuning for zero-shot generalization in vision-language models. *NeurIPS*.
-- Zhang, R., Fang, R., Zhang, W., Gao, P., Li, K., Dai, J., Qiao, Y., Li, H. (2022). Tip-Adapter: Training-free adaption of CLIP for few-shot classification. *ECCV*.
-- Zhou, K., Yang, J., Loy, C. C., Liu, Z. (2022a). Learning to prompt for vision-language models. *IJCV*.
-- Zhou, K., Yang, J., Loy, C. C., Liu, Z. (2022b). Conditional prompt learning for vision-language models. *CVPR*.
+[1] A. Radford, J. W. Kim, C. Hallacy, A. Ramesh, G. Goh, S. Agarwal, G. Sastry, A. Askell, P. Mishkin, J. Clark, J. Krueger, and I. Sutskever, "Learning transferable visual models from natural language supervision," in *Proc. ICML*, 2021.
+
+[2] A. Krizhevsky, "Learning multiple layers of features from tiny images," *Tech. Rep.*, 2009.
+
+[3] M.-E. Nilsback and A. Zisserman, "Automated flower classification over a large number of classes," in *Proc. ICVGIP*, 2008.
+
+[4] E. J. Hu, Y. Shen, P. Wallis, Z. Allen-Zhu, Y. Li, S. Wang, L. Wang, and W. Chen, "LoRA: Low-rank adaptation of large language models," in *Proc. ICLR*, 2022.
+
+[5] M. Cimpoi, S. Maji, I. Kokkinos, S. Mohamed, and A. Vedaldi, "Describing textures in the wild," in *Proc. CVPR*, 2014.
+
+[6] K. Zhou, J. Yang, C. C. Loy, and Z. Liu, "Learning to prompt for vision-language models," *Int. J. Comput. Vis.*, 2022.
+
+[7] K. Zhou, J. Yang, C. C. Loy, and Z. Liu, "Conditional prompt learning for vision-language models," in *Proc. CVPR*, 2022.
+
+[8] M. U. Khattak, H. R. Ferrandes, M. Naseer, S. Khan, F. S. Khan, and S. Khan, "MaPLe: Multi-modal prompt learning," in *Proc. CVPR*, 2023.
+
+[9] P. Gao, S. Geng, R. Zhang, T. Ma, R. Fang, Y. Zhang, H. Li, and Y. Qiao, "CLIP-Adapter: Better vision-language models with feature adapters," *Int. J. Comput. Vis.*, 2024.
+
+[10] R. Zhang, R. Fang, W. Zhang, P. Gao, K. Li, J. Dai, Y. Qiao, and H. Li, "Tip-Adapter: Training-free adaption of CLIP for few-shot classification," in *Proc. ECCV*, 2022.
+
+[11] M. Jia, L. Tang, B.-C. Chen, C. Cardie, S. Belongie, B. Hariharan, and S.-N. Lim, "Visual prompt tuning," in *Proc. ECCV*, 2022.
+
+[12] B.-B. Gao, Y. Zhou, J. Yan, Y. Cai, W. Zhang, M. Wang, J. Liu, Y. Liu, L. Wang, and C. Wang, "AdaptCLIP: Adapting CLIP for universal visual anomaly detection," in *Proc. AAAI*, 2026, pp. 4095–4103.
+
+[13] N. Houlsby, A. Giurgiu, S. Jastrzebski, B. Morrone, Q. De Laroussilhe, A. Gesmundo, M. Attariyan, and S. Gelly, "Parameter-efficient transfer learning for NLP," in *Proc. ICML*, 2019.
+
+[14] D. Hendrycks and T. Dietterich, "Benchmarking neural network robustness to common corruptions and perturbations," in *Proc. ICLR*, 2019.

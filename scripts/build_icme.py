@@ -155,6 +155,16 @@ def merge_table_captions(body):
     return "".join(parts)
 
 
+def format_references(body):
+    """参考文献按 IEEE 版式：章节不编号、每条悬挂缩进、条目自带 [n] 标号。"""
+    body = body.replace("\\section{References}", "\\section*{References}")
+    return re.sub(
+        r"(?m)^\[(\d+)\] ",
+        r"\\noindent\\hangindent=1.6em\\hangafter=1 [\1] ",
+        body,
+    )
+
+
 def build(md: Path, stem: str, appendix: bool = False):
     work = OUT / "icme"
     work.mkdir(parents=True, exist_ok=True)
@@ -202,6 +212,7 @@ def build(md: Path, stem: str, appendix: bool = False):
     body = demote_longtables(body)
     body = merge_table_captions(body)
     body = widen_figures(body)
+    body = format_references(body)
     body = sanitize(body)
     title, author, abstract = sanitize(title), sanitize(author), sanitize(abstract)
 
