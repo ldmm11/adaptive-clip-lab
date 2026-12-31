@@ -4,3 +4,5 @@ latex/*.aux
 latex/*.log
 latex/*.out
 latex/P1_draft.pdf
+# ICME 压缩版（scripts/build_icme.py）的构建中间产物
+icme/
