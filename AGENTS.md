@@ -58,6 +58,8 @@ python scripts/plot_data_efficiency.py
 python scripts/plot_curves.py
 python scripts/check_paper_numbers.py   # 核对 P1_draft.md 的数字与结果 CSV 是否一致（提交前必跑）
 python scripts/check_paper_numbers.py --cross-check   # ICME 正文/附录的每个小数都要能溯源到主稿
+python scripts/prepare_cars.py   # Stanford Cars 分片 → data/cars（第四数据集）
+python scripts/run_cars_val.py --seeds 0,1,2,3,4   # Cars 全套 val 协议，40 run，可续跑
 python scripts/text_separability.py     # 类名文本相似度（CIFAR vs Flowers）→ text_separability.csv/.md
 python scripts/prototype_alignment.py   # 文本原型 vs 16-shot 类均值（NCM）→ prototype_alignment.csv
 python scripts/error_anatomy.py         # 逐类 Δ(NCM − zero-shot) 与文本相似度相关 → error_anatomy.csv + 图
@@ -92,6 +94,8 @@ python scripts/multiple_comparison.py   # paired_tests.md 的 Holm 校正 → pa
 | `text_separability.py` | 类名文本原型的两两余弦相似度（最近邻均值、>0.9 比例、最相似类名对），用于检验「细粒度类名更挤」假设 |
 | `prototype_alignment.py` | 文本原型 vs 16-shot 类均值（NCM）的 Top-1、对齐度、文本/图像最近邻相似度，用于定位语言先验失效的原因 |
 | `prepare_dtd.py` | 把 `data/dtd_raw/` 的 HuggingFace `tanganke/dtd` parquet 转成 `data/dtd/{train,test}.parquet` + `classes.json` |
+| `prepare_cars.py` | 把 `data/cars_raw/` 的 `tanganke/stanford_cars` 分片转成 `data/cars/{train,test}.parquet` + `classes.json`（196 个类名取自 parquet 元数据 `label.names`） |
+| `run_cars_val.py` | Stanford Cars 第四数据集驱动：LoRA 四头 + CoOp 20/40 + CLIP-Adapter 20/50 × 5 seeds，val 协议，按 (tag, seed) 续跑 |
 | `run_dtd_val.py` | DTD 第三数据集驱动：LoRA 4 个分类头配置 + CoOp 20/40ep + CLIP-Adapter 20/50ep × 5 seeds，val 协议，按 (tag, seed) 续跑 |
 | `prompt_sensitivity.py` | 三个数据集的零样本提示词敏感性（通用模板 / 专用模板 / generic 集成），只读缓存特征 → `prompt_sensitivity.csv` |
 | `error_anatomy.py` | 逐类统计 zero-shot 与 NCM 的准确率差、与文本最近邻相似度的 Spearman 相关，判断类名失效是否集中在近似重名类 |

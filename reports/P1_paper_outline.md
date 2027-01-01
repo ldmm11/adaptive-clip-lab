@@ -12,7 +12,8 @@
 - **投稿版（ICME 2027）**：`reports/P1_icme.md`（4 页正文）+ `reports/P1_icme_appendix.md`（2 页附录），由 `scripts/build_icme.py` 编译成 `reports/submission/P1_icme.pdf` 与 `P1_icme_appendix.pdf`。6 页上限含图表与参考文献；US Letter、10pt Times（newtx）、IEEEtran conference 模板；摘要 141 词（要求 100–150）；引用为 IEEE 编号制 [1]–[14]。
 - **压缩取舍**：正文保留主结果、分类器选择、两数诊断、域偏移四条主线；消融（插入位置 / rank / alpha / 文本塔 / 交替训练）、15 行腐蚀表、数据效率、参数预算、逐类解剖、提示词敏感性与 limitations 移入附录。
 - **源版本与基准**：压缩前全文快照 `reports/archive/P1_draft_full_2026-12-29.md`；`reports/P1_draft.md` 仍是数字关卡的唯一基准（仍是 Author, Year 引用，未同步编号制），两版内容改动需同步到主稿再压缩。
-- **数字关卡**：`python scripts/check_paper_numbers.py` 校验主稿 259 项；`python scripts/check_paper_numbers.py --cross-check` 校验 ICME 正文/附录里的每个小数都能溯源到主稿，防手抄漂移。
+- **数字关卡**：`python scripts/check_paper_numbers.py` 校验主稿 279 项；`python scripts/check_paper_numbers.py --cross-check` 校验 ICME 正文/附录里的每个小数都能溯源到主稿，防手抄漂移。
+- **第四数据集（2027-01-01）**：Stanford Cars（196 类，train 8,144 / test 8,041）已接入，zero-shot 85.67、16-shot 线性探针 84.99、NCM 84.35（Δ −1.32），LoRA 微调文本头 90.11 最优。它是边界情形：诊断选中文本家族，但冻结原型输给随机头 1.17，须按 1e-4 微调才反超 1.26，因此规则表述改为「选家族 + 家族内小步微调」。台账见 `experiments/README.md`。
 - 已并入：DTD 第三数据集（诊断 + 40 个 val run + 提示词敏感性 + 逐类解剖 + 附录 B 验证曲线）、诊断量 shots 扫描（Figure 4）、模拟审稿与 rebuttal 素材（`reports/review_simulation.md`）、Holm 校正敏感性检查（`experiments/results/paired_tests_holm.md`）、text-tower LoRA 消融（只调文本塔 78.04 / 双塔 81.70，见 ICME 附录 A）。
 - 未做：10 seeds；第四个数据集（Stanford Cars 等）；第二个 backbone；Flowers 文本头 η=1e-2。
 - 本文件 §7 的 P0/P1 清单保留历史状态，逐项完成情况以 `experiments/README.md` 台账为准。

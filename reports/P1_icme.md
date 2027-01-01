@@ -1,7 +1,7 @@
 ---
 title: "When Does the Language Prior Help? A Study of Few-Shot CLIP Adaptation"
 author: "Anonymous ICME 2027 submission"
-abstract: "CLIP provides a zero-shot classifier for free, but how to adapt it with a handful of labelled images remains unsettled. We show that the value of the language-initialized classifier is a property of the dataset rather than of CLIP. On CIFAR-100 a 16-shot linear probe (74.77%) trails zero-shot CLIP (75.75%), and adapting the image tower with LoRA while keeping the text prototypes is best (81.30%). On Flowers102 the ordering reverses: the probe reaches 92.26% against 70.40%, and a random task-specific head with the same LoRA reaches 96.61% while a frozen text head falls to 91.42%. DTD agrees with Flowers102 in direction but not in magnitude. We reduce the choice to a training-free diagnostic, zero-shot accuracy versus a 16-shot nearest-class-mean classifier on frozen features, which predicts the winning head on all three datasets, and we show that its recommendation survives distribution shift."
+abstract: "How to adapt CLIP with a handful of labelled images remains unsettled. We show that the value of the language-initialized classifier is a property of the dataset rather than of CLIP. On CIFAR-100 a 16-shot linear probe (74.77%) trails zero-shot CLIP (75.75%), while image-tower LoRA with text prototypes wins (81.30%). On Flowers102 the ordering reverses: the probe reaches 92.26% against 70.40%, and a random task-specific head with the same LoRA reaches 96.61%, while a frozen text head falls to 91.42%. DTD agrees in direction but not in magnitude. Stanford Cars (84.99 against 85.67) also stays with CIFAR-100, where only tuned prototypes beat a random head (90.11 against 88.85). We reduce the choice to a training-free diagnostic, zero-shot accuracy versus a 16-shot nearest-class-mean classifier on frozen features, which predicts the winning family on all four datasets, and its recommendation survives distribution shift."
 ---
 
 # 1. Introduction
@@ -16,16 +16,16 @@ Our approach is deliberately narrow: we fix the adaptation method — low-rank u
 
 Our contributions are:
 
-- A cross-dataset observation: a 16-shot linear probe is below zero-shot on CIFAR-100 (74.77 vs 75.75) and far above it on Flowers102 (92.26 vs 70.40) and DTD [5] (69.50 vs 50.85), so the benefit of a language-initialized classifier cannot be reported as a general property of CLIP adaptation.
+- A cross-dataset observation: a 16-shot linear probe is below zero-shot on CIFAR-100 (74.77 vs 75.75) and far above it on Flowers102 (92.26 vs 70.40) on DTD [5] (69.50 vs 50.85) and on Stanford Cars [6] (84.99 vs 85.67), so the benefit of a language-initialized classifier cannot be reported as a general property of CLIP adaptation.
 - Classifier choice as the decisive variable: coarse-grained tasks favour text prototypes (81.30 frozen, 82.05 with prototype tuning), fine-grained tasks favour a task-specific head (96.61), with the frozen text head 5.19 points behind.
 - A training-free diagnostic — zero-shot accuracy versus a 16-shot nearest-class-mean classifier on frozen features — that separates the datasets and predicts which head wins.
 - Evidence that the recommendation, unlike the model, survives distribution shift: on fifteen corruption types the frozen text head keeps its advantage in every cell, while both heads lose more than half of their clean accuracy.
 
 # 2. Related Work
 
-**Prompt learning** keeps both encoders frozen and learns context around class names. CoOp [6] optimizes context tokens from a few labelled images, CoCoOp [7] conditions them on the image, and MaPLe [8] couples textual and visual prompts. These methods place the adaptation budget on the text side by construction. Our results are complementary: prompt learning is competitive on our coarse-grained dataset (76.02 vs 75.75 zero-shot) but stays 5.28 points below visual LoRA, and on the fine-grained dataset it surpasses the linear probe (92.79 vs 92.26) yet remains 3.82 points below visual LoRA.
+**Prompt learning** keeps both encoders frozen and learns context around class names. CoOp [7] optimizes context tokens from a few labelled images, CoCoOp [8] conditions them on the image, and MaPLe [9] couples textual and visual prompts. These methods place the adaptation budget on the text side by construction. Our results are complementary: prompt learning is competitive on our coarse-grained dataset (76.02 vs 75.75 zero-shot) but stays 5.28 points below visual LoRA, and on the fine-grained dataset it surpasses the linear probe (92.79 vs 92.26) yet remains 3.82 points below visual LoRA.
 
-**Visual-side adaptation** keeps the text classifier and adapts features. CLIP-Adapter [9] adds a bottleneck residual branch; Tip-Adapter [10] builds a non-parametric cache; VPT [11] inserts prompts into the image encoder; AdaptCLIP [12] targets universal anomaly detection. **Parameter-efficient fine-tuning** — adapters [13] and low-rank updates [4] — provides the mechanism we use, and the parameter–accuracy trade-off we measure is the one these methods optimize.
+**Visual-side adaptation** keeps the text classifier and adapts features. CLIP-Adapter [10] adds a bottleneck residual branch; Tip-Adapter [11] builds a non-parametric cache; VPT [12] inserts prompts into the image encoder; AdaptCLIP [13] targets universal anomaly detection. **Parameter-efficient fine-tuning** — adapters [14] and low-rank updates [4] — provides the mechanism we use, and the parameter–accuracy trade-off we measure is the one these methods optimize.
 
 # 3. Method
 
@@ -49,36 +49,37 @@ where $\ell$ is the vector of logits of the chosen classifier.
 
 ## 4.1 Main results
 
-Table 1 compares the three datasets under the unified protocol. Visual LoRA is a strong default: it beats the strongest non-LoRA baseline on CIFAR-100 (+3.09 over CLIP-Adapter) and on Flowers102 (+2.82), and on DTD it ties CLIP-Adapter (73.59 vs 73.00, $p=0.47$). The classifier that unlocks it is dataset-specific, which is the subject of the next section.
+Table 1 compares the four datasets under the unified protocol. Visual LoRA is a strong default: it beats the strongest non-LoRA baseline on CIFAR-100 (+3.09 over CLIP-Adapter) and on Flowers102 (+2.82), and on DTD it ties CLIP-Adapter (73.59 vs 73.00, $p=0.47$). On Cars it leads only with the tuned head (90.11 against CoOp's 88.33, +1.78), since the frozen text head lands 0.65 below CoOp. The classifier that unlocks it is dataset-specific, which is the subject of the next section.
 
 Table 1: Top-1 accuracy (%) under the unified protocol, mean over five seeds, validation-selected epoch. Best per column in bold.
 
-| Method | CIFAR-100 | Flowers102 | DTD |
-|---|---:|---:|---:|
-| Zero-shot CLIP | 75.75 | 70.40 | 50.85 |
-| Linear probe (16-shot) | 74.77 ± 0.27 | 92.26 ± 0.11 | 69.50 ± 0.62 |
-| CoOp (20 epochs) | 76.02 ± 0.80 | 92.79 ± 0.48 | 69.33 ± 0.77 |
-| CLIP-Adapter | 78.21 ± 0.27 | 93.79 ± 0.13 | 73.00 ± 0.92 |
-| LoRA + text head (frozen) | 81.30 ± 0.13 | 91.42 ± 0.33 | 71.06 ± 0.86 |
-| LoRA + text head ($\eta=10^{-4}$) | **82.05 ± 0.24** | 93.62 ± 0.17 | 72.79 ± 0.85 |
-| LoRA + text head ($\eta=10^{-2}$) | 77.57 ± 0.66 | 95.26 ± 0.42 | 71.34 ± 0.83 |
-| LoRA + random head | 79.43 ± 0.23 | **96.61 ± 0.19** | **73.59 ± 1.09** |
+| Method | CIFAR-100 | Flowers102 | DTD | Stanford Cars |
+|---|---:|---:|---:|---:|
+| Zero-shot CLIP | 75.75 | 70.40 | 50.85 | 85.67 |
+| Linear probe (16-shot) | 74.77 ± 0.27 | 92.26 ± 0.11 | 69.50 ± 0.62 | 84.99 ± 0.32 |
+| CoOp (20 epochs) | 76.02 ± 0.80 | 92.79 ± 0.48 | 69.33 ± 0.77 | 88.33 ± 0.14 |
+| CLIP-Adapter | 78.21 ± 0.27 | 93.79 ± 0.13 | 73.00 ± 0.92 | 88.21 ± 0.27 |
+| LoRA + text head (frozen) | 81.30 ± 0.13 | 91.42 ± 0.33 | 71.06 ± 0.86 | 87.68 ± 0.27 |
+| LoRA + text head ($\eta=10^{-4}$) | **82.05 ± 0.24** | 93.62 ± 0.17 | 72.79 ± 0.85 | **90.11 ± 0.37** |
+| LoRA + text head ($\eta=10^{-2}$) | 77.57 ± 0.66 | 95.26 ± 0.42 | 71.34 ± 0.83 | 85.59 ± 0.36 |
+| LoRA + random head | 79.43 ± 0.23 | **96.61 ± 0.19** | **73.59 ± 1.09** | 88.85 ± 0.55 |
 
 ## 4.2 Which classifier
 
-On CIFAR-100 the frozen text head is the best classifier and small-step tuning adds 0.75 points (82.05 ± 0.24, $p=0.0017$); a tenfold larger rate collapses to 77.57, below the random head, because the prototypes are pulled away from the zero-shot solution faster than the LoRA features follow. On Flowers102 the ordering inverts: the random head reaches 96.61% against 91.42% for the frozen text head, a gap of 5.19 points ($p<0.001$), and tuning recovers only part of it (93.62 at $10^{-4}$, 95.26 at $10^{-2}$). On DTD the random head also wins (73.59 vs 71.06, $p=0.027$), but the margin is smaller and tuning to $10^{-4}$ reaches 72.79, which ties the random head ($p=0.26$).
+On CIFAR-100 the frozen text head is the best classifier and small-step tuning adds 0.75 points (82.05 ± 0.24, $p=0.0017$); a tenfold larger rate collapses to 77.57, below the random head, because the prototypes are pulled away from the zero-shot solution faster than the LoRA features follow. On Flowers102 the ordering inverts: the random head reaches 96.61% against 91.42% for the frozen text head, a gap of 5.19 points ($p<0.001$), and tuning recovers only part of it (93.62 at $10^{-4}$, 95.26 at $10^{-2}$). On DTD the random head also wins (73.59 vs 71.06, $p=0.027$), but the margin is smaller and tuning to $10^{-4}$ reaches 72.79, which ties the random head ($p=0.26$). Stanford Cars keeps the text family but not the frozen head: the random head leads the frozen text head by 1.17 points ($p=0.0033$), tuning at $10^{-4}$ moves 2.43 points up ($p<0.001$), and the tuned head then overtakes the random head by 1.26 ($p=0.0047$), with all five seeds agreeing in both comparisons.
 
 The frozen text head therefore fails in a specific way on fine-grained data: on Flowers102 it lands below a nearest-class-mean classifier built from 16 images per class (93.63%), i.e. adapting the image tower towards class-name directions moves the features in a direction that does not separate fine-grained classes. We describe it as mis-specified rather than merely weak.
 
 ## 4.3 A two-number diagnostic
 
-The comparison reduces to two numbers that cost no training: zero-shot accuracy, and the accuracy of a 16-shot classifier on frozen features. When that classifier is at or below zero-shot (CIFAR-100: 75.18 and 74.77 against 75.75), 16 examples per class cannot build a better rule than the names, so the language prior is the classifier to keep. When it is far above (Flowers102: 93.63 and 92.26 against 70.40; DTD: 68.53 and 69.50 against 50.85), the names discard information the features already contain, and a task-specific head should be preferred. The diagnostic is ordinal: on DTD the tuned text head ties the random head, so it decides the sign, not the size of the gain. It also needs far fewer than sixteen examples — with four images per class the sign is already the same in all five seeds on all three datasets (Fig. 2). Table 2 collects the two numbers, the classifier they predict, and the accuracy the predicted classifier actually reaches.
+The comparison reduces to two numbers that cost no training: zero-shot accuracy, and the accuracy of a 16-shot classifier on frozen features. When that classifier is at or below zero-shot (CIFAR-100: 75.18 and 74.77 against 75.75; Stanford Cars: 84.35 and 84.99 against 85.67), 16 examples per class cannot build a better rule than the names, so the language prior is the classifier to keep. When it is far above (Flowers102: 93.63 and 92.26 against 70.40; DTD: 68.53 and 69.50 against 50.85), the names discard information the features already contain, and a task-specific head should be preferred. The diagnostic is ordinal: on DTD the tuned text head ties the random head, and on Cars the sign is right but the margin is 1.3 points, so it decides the sign, not the size of the gain. It also needs far fewer than sixteen examples — with four images per class the sign is already the same in all five seeds on the three datasets of Fig. 2. Table 2 collects the two numbers, the family they predict, and the accuracy the predicted classifier actually reaches.
 
 Table 2: The diagnostic and the head it predicts. $\Delta$ is the 16-shot nearest-class-mean accuracy minus zero-shot, both on frozen features; the last two columns give the head the sign selects and its measured accuracy.
 
 | Dataset | zero-shot | 16-shot LP | 16-shot NCM | $\Delta$ | Predicted head | Accuracy |
 |---|---:|---:|---:|---:|---|---:|
 | CIFAR-100 | 75.75 | 74.77 | 75.18 | −0.57 | text prototypes | 81.30 |
+| Stanford Cars | 85.67 | 84.99 | 84.35 | −1.32 | text prototypes | 90.11 |
 | Flowers102 | 70.40 | 92.26 | 93.63 | +23.23 | task-specific | 96.61 |
 | DTD | 50.85 | 69.50 | 68.53 | +17.68 | task-specific | 73.59 |
 
@@ -88,7 +89,7 @@ At four images per class the sign is already stable, so the measurement costs a 
 
 ## 4.4 Under distribution shift
 
-A practitioner may ask whether the diagnostic survives a shift between the images that build the classifier and the images it is scored on. We test this on CIFAR-100-C [14]: the class means are built from the clean training split and only the test set is replaced, which is the clean-training, corrupted-deployment situation. The sign never flips — the 16-shot classifier stays behind the names in all 75 corruption cells, with $\Delta$ between −0.05 and −8.56 — and the margin grows with severity on average because the class means are the more fragile classifier: between the clean and the severity-5 test sets zero-shot loses 40.25 points and the nearest-class-mean classifier 45.55 (Table 3).
+A practitioner may ask whether the diagnostic survives a shift between the images that build the classifier and the images it is scored on. We test this on CIFAR-100-C [15]: the class means are built from the clean training split and only the test set is replaced, which is the clean-training, corrupted-deployment situation. The sign never flips — the 16-shot classifier stays behind the names in all 75 corruption cells, with $\Delta$ between −0.05 and −8.56 — and the margin grows with severity on average because the class means are the more fragile classifier: between the clean and the severity-5 test sets zero-shot loses 40.25 points and the nearest-class-mean classifier 45.55 (Table 3).
 
 Table 3: Zero-shot versus 16-shot nearest class means on CIFAR-100-C, each corrupted row averaged over the 15 corruption types (5 shot splits).
 
@@ -107,7 +108,7 @@ The diagnostic is computed on frozen features, so it does not say whether the he
 
 We asked when a language-initialized classifier helps in few-shot CLIP adaptation, and found that the answer is a property of the task rather than of CLIP. Visual LoRA is a strong default, but it pays off only with a classifier that matches the task: on coarse classes the text prototypes are best because 16 examples per class cannot build a better rule, while on fine-grained and texture classes they discard information the features already contain, and a task-specific head wins. The choice is predicted before any adaptation is run by a training-free diagnostic, and the recommendation it gives is stable when the test distribution shifts, even though the adapted model itself is not robust.
 
-Two conditions bound the claim. The rule is ordinal: it decides which classifier to keep, not how large the gain will be, and a dataset where the 16-shot classifier is only slightly better than the names (Stanford Cars, not tested here) remains the sharpest test. And all results use one backbone, ViT-B/32; larger backbones have stronger text priors and may shift the crossover point.
+Two conditions bound the claim. The rule is ordinal and it selects a family rather than an exact head: Stanford Cars shows the limit, since there the sign stays correct but the frozen prototypes lose to a random head until they are tuned at $10^{-4}$. And all results use one backbone, ViT-B/32; larger backbones have stronger text priors and may shift the crossover point.
 
 # References
 
@@ -121,20 +122,22 @@ Two conditions bound the claim. The rule is ordinal: it decides which classifier
 
 [5] M. Cimpoi, S. Maji, I. Kokkinos, S. Mohamed, and A. Vedaldi, "Describing textures in the wild," in *Proc. CVPR*, 2014.
 
-[6] K. Zhou, J. Yang, C. C. Loy, and Z. Liu, "Learning to prompt for vision-language models," *Int. J. Comput. Vis.*, 2022.
+[6] J. Krause, M. Stark, J. Deng, and L. Fei-Fei, "3D object representations for fine-grained categorization," in *Proc. ICCV Workshops*, 2013.
 
-[7] K. Zhou, J. Yang, C. C. Loy, and Z. Liu, "Conditional prompt learning for vision-language models," in *Proc. CVPR*, 2022.
+[7] K. Zhou, J. Yang, C. C. Loy, and Z. Liu, "Learning to prompt for vision-language models," *Int. J. Comput. Vis.*, 2022.
 
-[8] M. U. Khattak, H. R. Ferrandes, M. Naseer, S. Khan, F. S. Khan, and S. Khan, "MaPLe: Multi-modal prompt learning," in *Proc. CVPR*, 2023.
+[8] K. Zhou, J. Yang, C. C. Loy, and Z. Liu, "Conditional prompt learning for vision-language models," in *Proc. CVPR*, 2022.
 
-[9] P. Gao, S. Geng, R. Zhang, T. Ma, R. Fang, Y. Zhang, H. Li, and Y. Qiao, "CLIP-Adapter: Better vision-language models with feature adapters," *Int. J. Comput. Vis.*, 2024.
+[9] M. U. Khattak, H. R. Ferrandes, M. Naseer, S. Khan, F. S. Khan, and S. Khan, "MaPLe: Multi-modal prompt learning," in *Proc. CVPR*, 2023.
 
-[10] R. Zhang, R. Fang, W. Zhang, P. Gao, K. Li, J. Dai, Y. Qiao, and H. Li, "Tip-Adapter: Training-free adaption of CLIP for few-shot classification," in *Proc. ECCV*, 2022.
+[10] P. Gao, S. Geng, R. Zhang, T. Ma, R. Fang, Y. Zhang, H. Li, and Y. Qiao, "CLIP-Adapter: Better vision-language models with feature adapters," *Int. J. Comput. Vis.*, 2024.
 
-[11] M. Jia, L. Tang, B.-C. Chen, C. Cardie, S. Belongie, B. Hariharan, and S.-N. Lim, "Visual prompt tuning," in *Proc. ECCV*, 2022.
+[11] R. Zhang, R. Fang, W. Zhang, P. Gao, K. Li, J. Dai, Y. Qiao, and H. Li, "Tip-Adapter: Training-free adaption of CLIP for few-shot classification," in *Proc. ECCV*, 2022.
 
-[12] B.-B. Gao, Y. Zhou, J. Yan, Y. Cai, W. Zhang, M. Wang, J. Liu, Y. Liu, L. Wang, and C. Wang, "AdaptCLIP: Adapting CLIP for universal visual anomaly detection," in *Proc. AAAI*, 2026, pp. 4095–4103.
+[12] M. Jia, L. Tang, B.-C. Chen, C. Cardie, S. Belongie, B. Hariharan, and S.-N. Lim, "Visual prompt tuning," in *Proc. ECCV*, 2022.
 
-[13] N. Houlsby, A. Giurgiu, S. Jastrzebski, B. Morrone, Q. De Laroussilhe, A. Gesmundo, M. Attariyan, and S. Gelly, "Parameter-efficient transfer learning for NLP," in *Proc. ICML*, 2019.
+[13] B.-B. Gao, Y. Zhou, J. Yan, Y. Cai, W. Zhang, M. Wang, J. Liu, Y. Liu, L. Wang, and C. Wang, "AdaptCLIP: Adapting CLIP for universal visual anomaly detection," in *Proc. AAAI*, 2026, pp. 4095–4103.
 
-[14] D. Hendrycks and T. Dietterich, "Benchmarking neural network robustness to common corruptions and perturbations," in *Proc. ICLR*, 2019.
+[14] N. Houlsby, A. Giurgiu, S. Jastrzebski, B. Morrone, Q. De Laroussilhe, A. Gesmundo, M. Attariyan, and S. Gelly, "Parameter-efficient transfer learning for NLP," in *Proc. ICML*, 2019.
+
+[15] D. Hendrycks and T. Dietterich, "Benchmarking neural network robustness to common corruptions and perturbations," in *Proc. ICLR*, 2019.

@@ -104,6 +104,13 @@ def get_features(args, split, model, preprocess, device):
     cache = Path("experiments/features") / f"{dataset_name}_{split}_{args.model}.pt"
     if cache.exists():
         obj = torch.load(cache, map_location="cpu")
+        # 缓存按 --dataset 命名；若只改 --data-root 不改 --dataset，会静默复用别的数据集的特征
+        cached_root = obj.get("data_root")
+        if cached_root and Path(cached_root).resolve() != Path(args.data_root).resolve():
+            raise SystemExit(
+                f"特征缓存与数据目录不一致：{cache} 由 {cached_root} 生成，"
+                f"当前 --data-root={args.data_root}。请加对应的 --dataset 或删除该缓存。"
+            )
         print(f"Loaded cached features: {cache}")
         return obj["feats"], obj["labels"], 0.0
     classes = get_classes(args)
@@ -119,7 +126,9 @@ def get_features(args, split, model, preprocess, device):
     )
     feats, labels, elapsed = extract_features(model, loader, device)
     cache.parent.mkdir(parents=True, exist_ok=True)
-    torch.save({"feats": feats, "labels": labels}, cache)
+    torch.save(
+        {"feats": feats, "labels": labels, "data_root": str(args.data_root)}, cache
+    )
     print(f"Saved features: {cache}")
     return feats, labels, elapsed
 

@@ -1,0 +1,2 @@
+model,dataset,n_classes,zero_shot_top1,ncm_top1,ncm_std,text_image_alignment,text_nn_sim,image_nn_sim
+ViT-B-32,cars,196,85.67,84.35,0.26,0.4039,0.8425,0.8644

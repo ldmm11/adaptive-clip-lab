@@ -34,6 +34,7 @@ DATASETS = [
     ("cifar100", "data/cifar100", ""),
     ("flowers102", "data/flowers102", "data/flowers102/classes.json"),
     ("dtd", "data/dtd", "data/dtd/classes.json"),
+    ("cars", "data/cars", "data/cars/classes.json"),
 ]
 SEEDS = [0, 1, 2, 3, 4]
 
@@ -60,7 +61,13 @@ def main():
     parser.add_argument("--shots", type=int, default=16)
     parser.add_argument("--val-shots", type=int, default=16)
     parser.add_argument("--out", default="experiments/results/prototype_alignment.csv")
+    parser.add_argument(
+        "--datasets",
+        default="cifar100,flowers102,dtd",
+        help="要跑的数据集（逗号分隔）；默认是论文现用的三个，加 cars 需显式指定",
+    )
     args = parser.parse_args()
+    wanted = [s.strip() for s in args.datasets.split(",") if s.strip()]
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
     model, _, preprocess = open_clip.create_model_and_transforms(
@@ -71,6 +78,8 @@ def main():
 
     rows = []
     for dataset, data_root, classes_json in DATASETS:
+        if dataset not in wanted:
+            continue
         ds_args = argparse.Namespace(
             dataset=dataset,
             model=args.model,

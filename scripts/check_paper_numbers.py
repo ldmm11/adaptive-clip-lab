@@ -44,7 +44,7 @@ def build_expectations():
     exp = []
 
     zero = load("zero_shot.csv")
-    for dataset, label in [("cifar100", "zero-shot CIFAR"), ("flowers102", "zero-shot Flowers"), ("dtd", "zero-shot DTD")]:
+    for dataset, label in [("cifar100", "zero-shot CIFAR"), ("flowers102", "zero-shot Flowers"), ("dtd", "zero-shot DTD"), ("cars", "zero-shot Cars")]:
         rows = zero[zero.dataset == dataset]
         exp.append((f"{label} Top-1", rows.top1.mean() * PCT, (2,)))
         exp.append((f"{label} Top-5", rows.top5.mean() * PCT, (2,)))
@@ -52,7 +52,7 @@ def build_expectations():
     probe = load("linear_probe.csv")
     probe["shots"] = pd.to_numeric(probe["shots"], errors="coerce")
     probe16 = probe[probe.shots == 16]
-    for dataset, label in [("cifar100", "linear probe CIFAR"), ("flowers102", "linear probe Flowers"), ("dtd", "linear probe DTD")]:
+    for dataset, label in [("cifar100", "linear probe CIFAR"), ("flowers102", "linear probe Flowers"), ("dtd", "linear probe DTD"), ("cars", "linear probe Cars")]:
         rows = probe16[probe16.dataset == dataset]
         exp.append((f"{label} Top-1", rows.top1.mean() * PCT, (2,)))
         exp.append((f"{label} Top-5", rows.top5.mean() * PCT, (2,)))
@@ -89,6 +89,21 @@ def build_expectations():
         ("LoRA 文本头 1e-2 DTD Top-1", mean_pct(dtd, "lora_dtd_textft1e2_val"), (2,)),
         ("LoRA 随机头 DTD Top-1", mean_pct(dtd, "lora_dtd_random_val"), (2,)),
         ("LoRA 随机头 DTD Top-5", mean_pct(dtd, "lora_dtd_random_val", "test_top5_at_best"), (2,)),
+    ]
+
+    cars = load("validation_cars.csv")
+    exp += [
+        ("CoOp Cars Top-1", mean_pct(cars, "coop_cars_val20", "test_top1_at_best"), (2,)),
+        ("CoOp Cars Top-5", mean_pct(cars, "coop_cars_val20", "test_top5_at_best"), (2,)),
+        ("CLIP-Adapter Cars Top-1", mean_pct(cars, "clip_adapter_cars_val20", "test_top1_at_best"), (2,)),
+        ("CLIP-Adapter Cars Top-5", mean_pct(cars, "clip_adapter_cars_val20", "test_top5_at_best"), (2,)),
+        ("LoRA 文本头冻结 Cars Top-1", mean_pct(cars, "lora_cars_textF_val", "test_top1_at_best"), (2,)),
+        ("LoRA 文本头冻结 Cars Top-5", mean_pct(cars, "lora_cars_textF_val", "test_top5_at_best"), (2,)),
+        ("LoRA 文本头 1e-4 Cars Top-1", mean_pct(cars, "lora_cars_textft1e4_val", "test_top1_at_best"), (2,)),
+        ("LoRA 文本头 1e-4 Cars Top-5", mean_pct(cars, "lora_cars_textft1e4_val", "test_top5_at_best"), (2,)),
+        ("LoRA 文本头 1e-2 Cars Top-1", mean_pct(cars, "lora_cars_textft1e2_val", "test_top1_at_best"), (2,)),
+        ("LoRA 随机头 Cars Top-1", mean_pct(cars, "lora_cars_random_val", "test_top1_at_best"), (2,)),
+        ("LoRA 随机头 Cars Top-5", mean_pct(cars, "lora_cars_random_val", "test_top5_at_best"), (2,)),
     ]
 
     head = load("head_val.csv")
@@ -155,6 +170,15 @@ def build_expectations():
     for dataset, label in [("cifar100", "CIFAR"), ("flowers102", "Flowers"), ("dtd", "DTD")]:
         row = sep[sep.dataset == dataset].iloc[0]
         exp.append((f"近似重名比例 {label}", float(row["frac_nn_gt_0.9"]) * PCT, (1,)))
+
+    # Stanford Cars 的接入产物单独成文件（沿用 --datasets 过滤，避免覆盖三个数据集的规范 CSV）
+    sep_cars = load("text_separability_cars.csv").iloc[0]
+    exp.append(("近似重名比例 Cars", float(sep_cars["frac_nn_gt_0.9"]) * PCT, (1,)))
+    exp.append(("text NN sim Cars", float(sep_cars["mean_nn_sim"]), (3,)))
+    align_cars = load("prototype_alignment_cars.csv").iloc[0]
+    exp.append(("NCM Cars Top-1", float(align_cars.ncm_top1), (2,)))
+    exp.append(("image NN sim Cars", float(align_cars.image_nn_sim), (3,)))
+    exp.append(("Cars Δ (NCM − zero-shot)", abs(float(align_cars.ncm_top1) - float(align_cars.zero_shot_top1)), (2,)))
 
     # 提示词敏感性（prompt_sensitivity.csv）
     ps = load("prompt_sensitivity.csv")
@@ -311,13 +335,14 @@ def check_table1(draft):
     cifar = load("validation_cifar.csv")
     flowers = load("validation_flowers.csv")
     dtd = load("validation_dtd.csv")
+    cars = load("validation_cars.csv")
     head = load("head_val.csv")
     head_f = load("head_flowers_val.csv")
     zero = load("zero_shot.csv")
     probe = load("linear_probe.csv")
     probe["shots"] = pd.to_numeric(probe["shots"], errors="coerce")
     probe = probe[probe.shots == 16]
-    datasets = ("cifar100", "flowers102", "dtd")
+    datasets = ("cifar100", "flowers102", "dtd", "cars")
 
     def mean_std(values):
         return f"{values.mean() * PCT:.2f} ± {values.std() * PCT:.2f}"
@@ -340,19 +365,24 @@ def check_table1(draft):
                                     f"{probe[probe.dataset == d].top5.mean() * PCT:.2f}")]),
         ("CoOp", sum([val_cells(cifar, "coop_cifar_val"),
                        val_cells(flowers, "coop_flowers_val40"),
-                       val_cells(dtd, "coop_dtd_val40")], [])),
+                       val_cells(dtd, "coop_dtd_val40"),
+                       val_cells(cars, "coop_cars_val20")], [])),
         ("CLIP-Adapter", sum([val_cells(cifar, "clip_adapter_cifar_val"),
                               val_cells(flowers, "clip_adapter_flowers_val50"),
-                              val_cells(dtd, "clip_adapter_dtd_val50")], [])),
+                              val_cells(dtd, "clip_adapter_dtd_val50"),
+                              val_cells(cars, "clip_adapter_cars_val20")], [])),
         ("LoRA + text head (frozen)", sum([val_cells(cifar, "lora_cifar_textF_val"),
                                            val_cells(flowers, "lora_flowers_textF_val"),
-                                           val_cells(dtd, "lora_dtd_textF_val")], [])),
+                                           val_cells(dtd, "lora_dtd_textF_val"),
+                                           val_cells(cars, "lora_cars_textF_val")], [])),
         (r"LoRA + text head ($\eta=10^{-4}$)", sum([head_cells(head, "lora_head_textft1e4_val"),
                                                    head_cells(head_f, "lora_flowers_textft1e4_val"),
-                                                   val_cells(dtd, "lora_dtd_textft1e4_val")], [])),
+                                                   val_cells(dtd, "lora_dtd_textft1e4_val"),
+                                                   val_cells(cars, "lora_cars_textft1e4_val")], [])),
         ("LoRA + linear head (random)", sum([head_cells(head, "lora_head_random_val"),
                                              val_cells(flowers, "lora_flowers_random_val"),
-                                             val_cells(dtd, "lora_dtd_random_val")], [])),
+                                             val_cells(dtd, "lora_dtd_random_val"),
+                                             val_cells(cars, "lora_cars_random_val")], [])),
     ]
 
     plain = draft.replace("**", "")

@@ -851,6 +851,62 @@ Flowers102 面板上联合曲线在全部 20 个 epoch 都高于交替（最小�
 
 ---
 
+### 2027-01-01：Stanford Cars 第四数据集（诊断边界检验）
+
+问题来源：论文 Limitations 原来只能写「Stanford Cars 这类 16-shot 分类器只略好于类名的数据集未测试」，那是猜测。补第四个数据集把它变成实测，并检验诊断规则在最贴近分界线的位置是否仍成立。
+
+数据接入：
+
+```powershell
+# hf 主站不可用，走镜像；首次传输的两个分片不完整，用 -C - 续传
+curl.exe -L --fail -C - -o data/cars_raw/train-00000-of-00002.parquet "https://hf-mirror.com/datasets/tanganke/stanford_cars/resolve/main/data/train-00000-of-00002.parquet"
+# test-0000{0,1}、train-00001 同理
+python scripts/prepare_cars.py     # → data/cars/{train,test}.parquet + classes.json
+```
+
+- train 8,144 / test 8,041（官方划分）；196 个类名直接取自 parquet 的 `huggingface` 元数据 `label.names`，不手抄
+- 每类中位 42 张、最少 24 张：**5/196 个类不足 32 张**，`few_shot_split_indices` 自动把这几类 val 降到 8–15 张，其余 191 类严格 16 train + 16 val；这是唯一偏离主协议的数据集，涉及 2.6% 的类
+
+实验：
+
+```powershell
+python scripts/run_zero_shot.py --dataset cars --parquet data/cars/test.parquet --classes-json data/cars/classes.json --pretrained weights/open_clip_pytorch_model.bin
+python scripts/run_linear_probe.py --dataset cars --data-root data/cars --classes-json data/cars/classes.json --shots 16 --seeds 0,1,2,3,4
+python scripts/diagnostic_shots.py --datasets cars --out experiments/results/diagnostic_shots_cars.csv
+python scripts/text_separability.py --datasets cars --out experiments/results/text_separability_cars.csv
+python scripts/prototype_alignment.py --datasets cars --out experiments/results/prototype_alignment_cars.csv
+python scripts/run_cars_val.py --seeds 0,1,2,3,4     # 40 run：LoRA 四头 + CoOp 20/40 + Adapter 20/50
+```
+
+⚠️ 踩坑：`run_linear_probe.py` 的特征缓存按 `--dataset` 命名，只改 `--data-root` 会静默复用 CIFAR-100 特征（首跑得到 74.4–74.9 的 CIFAR 数字，5 行已删）。现已在缓存里记录 `data_root`，不一致直接报错退出。
+
+结果（16-shot，5 seeds，val 选轮）：
+
+| 方法 | Top-1 | Top-5 |
+|---|---:|---:|
+| zero-shot | 85.67 | 99.10 |
+| 线性探针 | 84.99 ± 0.32 | 98.85 |
+| CoOp 20ep（val 选） | 88.33 ± 0.14 | 99.22 |
+| CLIP-Adapter 20ep（val 选） | 88.21 ± 0.27 | 98.99 |
+| LoRA 文本头冻结 | 87.68 ± 0.27 | 99.02 |
+| LoRA 文本头 1e-4 | **90.11 ± 0.37** | 99.28 |
+| LoRA 文本头 1e-2 | 85.59 ± 0.36 | 97.73 |
+| LoRA 随机头 | 88.85 ± 0.55 | 98.82 |
+
+诊断量（NCM − zero-shot，shots = 1/2/4/8/16）：−39.89 / −24.93 / −13.27 / −5.57 / −1.33；线性探针 −38.32 / −26.91 / −15.93 / −6.97 / −0.47，全过程为负。
+类名可分性：文本最近邻均值 0.843，30.6% 的类有 >0.9 的近重复（CIFAR 2.0%、Flowers 7.8%、DTD 4.3%）；图像最近邻 0.864。
+
+结论：
+
+1. Cars 的 Δ 为负（−1.32），与 CIFAR 同向；原来猜的「略好于类名」是错的，实测是「略差于类名」。
+2. 二元表述「Δ<0 ⇒ 冻结文本头最优」在 Cars 上不成立：冻结文本头 87.68 比随机头 88.85 低 1.17（$p=0.0033$，5/5 seeds），按 1e-4 微调后 90.11 反超 1.26（$p=0.0047$，5/5 seeds）；1e-2 崩到 85.59，与 CIFAR 的「学习率开关」一致。
+3. 因此规则应表述为「Δ 选家族，家族内部需要小步微调原型」；边界（|Δ|<1.5）时不保证冻结变体最优。
+4. 类名拥堵解释再次被否：Cars 的类名拥挤度远高于 CIFAR（30.6% vs 2.0%），文本原型仍然赢。
+
+已写入：`P1_draft.md`（Table 1 加两列、新增 Table 4d、Table 5 加行、§4.1/§4.2/§4.7/§4.8、参考文献 Krause et al. 2013）；`P1_icme.md`（Table 1 加列、Table 2 加行、摘要 141 词、§4.1–§4.3 与 §5、引用重编号 [1]–[15]）；`check_paper_numbers.py` 由 259 项增至 279 项。
+
+---
+
 ## 5. 关键结论（当前可写进论文的版本）
 
 1. **16-shot 下，随机分类头是主要瓶颈**：即使 LoRA 改了特征，随机头也会把 1600 张图背下来。文本原型初始化把 zero-shot 的语言先验保留下来，头不需要从零学。

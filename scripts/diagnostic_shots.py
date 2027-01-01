@@ -7,6 +7,8 @@
 
 用法：
     python scripts/diagnostic_shots.py
+    python scripts/diagnostic_shots.py --datasets cars \
+        --out experiments/results/diagnostic_shots_cars.csv
 """
 
 import argparse
@@ -35,6 +37,7 @@ DATASETS = [
     ("cifar100", "data/cifar100", ""),
     ("flowers102", "data/flowers102", "data/flowers102/classes.json"),
     ("dtd", "data/dtd", "data/dtd/classes.json"),
+    ("cars", "data/cars", "data/cars/classes.json"),
 ]
 SHOTS = [1, 2, 4, 8, 16]
 SEEDS = [0, 1, 2, 3, 4]
@@ -52,8 +55,14 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", default="ViT-B-32")
     parser.add_argument("--pretrained", default="weights/open_clip_pytorch_model.bin")
+    parser.add_argument(
+        "--datasets",
+        default="cifar100,flowers102,dtd",
+        help="要跑的数据集（逗号分隔）；默认是论文现用的三个，加 cars 需显式指定",
+    )
     parser.add_argument("--out", default="experiments/results/diagnostic_shots.csv")
     args = parser.parse_args()
+    wanted = [s.strip() for s in args.datasets.split(",") if s.strip()]
 
     # 只需文本编码器，且另一会话可能正占用 GPU，这里固定在 CPU 上跑。
     device = "cpu"
@@ -65,6 +74,8 @@ def main():
 
     rows = []
     for dataset, data_root, classes_json in DATASETS:
+        if dataset not in wanted:
+            continue
         ds_args = argparse.Namespace(
             dataset=dataset,
             model=args.model,

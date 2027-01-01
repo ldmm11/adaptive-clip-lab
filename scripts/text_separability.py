@@ -33,6 +33,7 @@ DATASETS = [
     ("cifar100", ""),
     ("flowers102", "data/flowers102/classes.json"),
     ("dtd", "data/dtd/classes.json"),
+    ("cars", "data/cars/classes.json"),
 ]
 
 
@@ -82,7 +83,13 @@ def main():
     parser.add_argument("--model", default="ViT-B-32")
     parser.add_argument("--pretrained", default="weights/open_clip_pytorch_model.bin")
     parser.add_argument("--out", default="experiments/results/text_separability.csv")
+    parser.add_argument(
+        "--datasets",
+        default="cifar100,flowers102,dtd",
+        help="要跑的数据集（逗号分隔）；默认是论文现用的三个，加 cars 需显式指定",
+    )
     args = parser.parse_args()
+    wanted = [s.strip() for s in args.datasets.split(",") if s.strip()]
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
     model, _, _ = open_clip.create_model_and_transforms(
@@ -93,6 +100,8 @@ def main():
 
     rows, details = [], {}
     for dataset, classes_json in DATASETS:
+        if dataset not in wanted:
+            continue
         ns = argparse.Namespace(classes_json=classes_json)
         classes = get_classes(ns)
         feats = encode_prototypes(model, tokenizer, classes, device)
@@ -126,7 +135,7 @@ def main():
         writer.writerows(rows)
     print(f"\nSaved: {out_path}")
 
-    summary = ROOT / "experiments/results/text_separability.md"
+    summary = out_path.with_suffix(".md")
     lines = ["# 文本原型可分性诊断", "", f"- 模型：{args.model}",
              "- 提示：`a photo of a {class}.`，文本特征 L2 归一化后算余弦相似度", ""]
     lines.append("| 数据集 | 类别数 | 非对角均值 | 最近邻均值 | 最大最近邻 | 余量 | 最近邻 > 0.9 比例 |")

@@ -20,7 +20,7 @@ Table A1: Insertion positions (CIFAR-100, 5 seeds, validation selected).
 
 **Which tower is adapted.** With the classifier frozen, adapting only the text tower gives 78.04 ± 0.34 on CIFAR-100, 95.03 ± 0.22 on Flowers102 and 73.24 ± 0.87 on DTD; adapting both towers jointly gives 81.70 ± 0.24, 95.09 ± 0.33 and 73.91 ± 0.61. The main-paper ordering (text prototypes best on CIFAR-100, task-specific head best on Flowers102 and DTD) is therefore not an artefact of freezing the text tower: on Flowers102 and DTD the text tower helps but does not close the gap, and on CIFAR-100 it is the image tower that carries the gain.
 
-**Alternating schedules.** Alternating five epochs of visual adaptation with five of textual adaptation, as AdaptCLIP [12] reports for anomaly detection, is worse than joint training on all three datasets at the same ten-epoch budget: 81.41 ± 0.26 against 81.70 ± 0.24 on CIFAR-100, 92.75 ± 0.26 against 95.09 ± 0.33 on Flowers102 and 71.38 ± 0.79 against 73.91 ± 0.61 on DTD. A matched twenty-epoch comparison (10 + 10 alternating against 20 joint) gives the same ordering.
+**Alternating schedules.** Alternating five epochs of visual adaptation with five of textual adaptation, as AdaptCLIP [13] reports for anomaly detection, is worse than joint training on all three datasets at the same ten-epoch budget: 81.41 ± 0.26 against 81.70 ± 0.24 on CIFAR-100, 92.75 ± 0.26 against 95.09 ± 0.33 on Flowers102 and 71.38 ± 0.79 against 73.91 ± 0.61 on DTD. A matched twenty-epoch comparison (10 + 10 alternating against 20 joint) gives the same ordering.
 
 # B. Head ordering under corruption
 
@@ -56,4 +56,4 @@ Table B1: LoRA adapted on clean 16-shot CIFAR-100 and evaluated on CIFAR-100-C s
 
 # D. Limitations
 
-The rule is ordinal and rests on three datasets of small images; a fourth dataset where the 16-shot classifier is only moderately better than the names is untested. All results use ViT-B/32 and one prompt template. With five seeds the exact non-parametric tests cannot reach $p<0.05$, so we rely on paired $t$-tests and bootstrap intervals. The corruption study covers CIFAR-100 only.
+The rule is ordinal and rests on four datasets of small images, only one of which (Stanford Cars, −1.32) sits near the boundary; there the sign still selects the language family, but the frozen prototypes lose to a random head until they are tuned, so the rule picks a family rather than an exact head. All results use ViT-B/32 and one prompt template. With five seeds the exact non-parametric tests cannot reach $p<0.05$, so we rely on paired $t$-tests and bootstrap intervals. The corruption study covers CIFAR-100 only.

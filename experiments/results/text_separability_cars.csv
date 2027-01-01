@@ -1,0 +1,2 @@
+model,dataset,n_classes,mean_offdiag_sim,std_offdiag_sim,mean_nn_sim,max_nn_sim,mean_margin,frac_nn_gt_0.9
+ViT-B-32,cars,196,0.5362,0.0978,0.8425,0.9866,0.1575,0.3061
