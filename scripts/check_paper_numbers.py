@@ -3,10 +3,14 @@
 用法：
     python scripts/check_paper_numbers.py
     python scripts/check_paper_numbers.py --draft reports/P1_draft.md
+    python scripts/check_paper_numbers.py --cross-check      # 压缩版/附录对主稿的数字溯源
 
 规则：CSV 是唯一事实来源。脚本从 CSV 重新算出每个被引用的准确率与差值，
 再在草稿正文里查找对应字符串（保留两位小数，个别处允许一位小数）。
 有任何一项找不到即以退出码 1 结束，便于在提交前当作检查关卡使用。
+
+`--cross-check` 是补充关卡：投稿版（P1_icme.md）与附录是在主稿上手工压缩出来的，
+它们出现的每个小数都必须能在主稿里找到，否则说明压缩时手抄错了数或主稿忘了同步。
 """
 
 import argparse
@@ -451,13 +455,51 @@ def coverage(draft_path):
     return 0
 
 
+def cross_check(draft_path, others):
+    """压缩版与附录里的每个小数都必须出现在主稿里，防止手抄漂移。
+
+    主稿（默认 P1_draft.md）是经 CSV 关卡校验过的唯一基准；投稿版只允许从它
+    挑数字，不允许出现主稿没有的新数值。
+    """
+    decimal = r"(?<![\d.])(\d+\.\d+)(?![\d])"
+    draft = re.sub(r"§\s*\d+(?:\.\d+)*", " ", Path(draft_path).read_text(encoding="utf-8"))
+    known = set(re.findall(decimal, draft))
+
+    bad = 0
+    for name in others:
+        path = Path(name)
+        if not path.exists():
+            print(f"{name}: 文件不存在")
+            bad += 1
+            continue
+        text = re.sub(r"§\s*\d+(?:\.\d+)*", " ", path.read_text(encoding="utf-8"))
+        found = sorted(set(re.findall(decimal, text)))
+        missing = [n for n in found if n not in known]
+        print(f"{name}: {len(found)} 个不同小数，缺失 {len(missing)} 个")
+        if not found:
+            print("  [警告] 没有找到任何小数，检查路径是否正确")
+        for n in missing:
+            print(f"  [缺失] {n}")
+        bad += len(missing)
+    return 1 if bad else 0
+
+
 def main():
     parser = argparse.ArgumentParser(description="核对草稿数字与结果 CSV 是否一致")
     parser.add_argument("--draft", default="reports/P1_draft.md", help="草稿路径")
     parser.add_argument(
+        "--cross-check",
+        nargs="*",
+        metavar="MD",
+        help="校验这些文件里的每个小数都出现在 --draft 中（默认为 ICME 正文与附录）",
+    )
+    parser.add_argument(
         "--coverage", action="store_true", help="只列出没有被 CSV 期望值覆盖的小数"
     )
     args = parser.parse_args()
+    if args.cross_check is not None:
+        targets = args.cross_check or ["reports/P1_icme.md", "reports/P1_icme_appendix.md"]
+        sys.exit(cross_check(args.draft, targets))
     if args.coverage:
         sys.exit(coverage(args.draft))
     sys.exit(check(args.draft))

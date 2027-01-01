@@ -57,6 +57,7 @@ python scripts/plot_pareto_cross_dataset.py
 python scripts/plot_data_efficiency.py
 python scripts/plot_curves.py
 python scripts/check_paper_numbers.py   # 核对 P1_draft.md 的数字与结果 CSV 是否一致（提交前必跑）
+python scripts/check_paper_numbers.py --cross-check   # ICME 正文/附录的每个小数都要能溯源到主稿
 python scripts/text_separability.py     # 类名文本相似度（CIFAR vs Flowers）→ text_separability.csv/.md
 python scripts/prototype_alignment.py   # 文本原型 vs 16-shot 类均值（NCM）→ prototype_alignment.csv
 python scripts/error_anatomy.py         # 逐类 Δ(NCM − zero-shot) 与文本相似度相关 → error_anatomy.csv + 图
@@ -86,7 +87,7 @@ python scripts/multiple_comparison.py   # paired_tests.md 的 Holm 校正 → pa
 | `summarize_ci.py` | 读 `validation_*.csv` + `linear_probe.csv` + `zero_shot.csv`，按 seed 算 mean/std 与 95% CI（t 分布），写 `experiments/results/ci_summary.md` |
 | `paired_tests.py` | 同 seed 两两配对：差值、bootstrap 95% CI、配对 t、Wilcoxon 精确检验；默认只比较共同 seed ≥5，写 `experiments/results/paired_tests.md` |
 | `plot_pareto.py`、`plot_pareto_cross_dataset.py`、`plot_data_efficiency.py`、`plot_curves.py` | 出图到 `reports/figures/`（png + pdf） |
-| `check_paper_numbers.py` | 从结果 CSV 重算草稿引用的准确率与差值，逐个在 `reports/P1_draft.md` 中查找；有任何一项不一致即退出码 1，作为提交前的数字关卡 |
+| `check_paper_numbers.py` | 从结果 CSV 重算草稿引用的准确率与差值，逐个在 `reports/P1_draft.md` 中查找；有任何一项不一致即退出码 1，作为提交前的数字关卡。`--cross-check` 另校验 `reports/P1_icme.md` 与附录里的每个小数都能在主稿中找到，防压缩时手抄漂移 |
 | `run_shots_val.py` | 数据效率驱动：shots∈{1,2,4,8,16} × seeds，val 协议，可续跑；产出 `shots_val.csv` 等 |
 | `text_separability.py` | 类名文本原型的两两余弦相似度（最近邻均值、>0.9 比例、最相似类名对），用于检验「细粒度类名更挤」假设 |
 | `prototype_alignment.py` | 文本原型 vs 16-shot 类均值（NCM）的 Top-1、对齐度、文本/图像最近邻相似度，用于定位语言先验失效的原因 |
